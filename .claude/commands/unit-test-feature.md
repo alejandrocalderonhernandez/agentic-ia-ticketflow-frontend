@@ -6,7 +6,7 @@ description: Genera y ejecuta los tests unitarios de un feature con el agente te
 Usa el agente tester para generar y ejecutar los tests unitarios.
 
 Recibes un argumento:
-1. ID del ticket — ejemplo: TF-003.md
+1. ID del ticket — ejemplo: TF-3.md
 
 Genera y ejecuta los tests unitarios del feature: @docs/tickets/$ARGUMENTS[0].md
 

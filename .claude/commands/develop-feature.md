@@ -6,7 +6,7 @@ description: Implementa un feature con el agente developer, a partir de un ticke
 Usa el agente developer para implementar el feature.
 
 Recibes dos argumentos en este orden:
-1. ID del ticket — ejemplo: TF-003.md
+1. ID del ticket — ejemplo: TF-3.md
 2. Archivo de arquitectura en docs/ — ejemplo: SpecAuth.md
 
 Implementa el feature: @docs/tickets/$ARGUMENTS[0].md

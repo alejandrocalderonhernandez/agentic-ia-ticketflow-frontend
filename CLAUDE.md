@@ -7,6 +7,9 @@ Framework: **React**.
 ---
 
 ## Método de trabajo — Spec-Driven Development
+
+**El archivo principal de contexto se encuentra en: Context.md(raiz del proyecto)**
+
 El proyecto vive en dos tipos de archivo, ambos en `docs/`:
 
 - `docs/Spec*.md` — arquitectura de cada feature (entidades, reglas, contratos)

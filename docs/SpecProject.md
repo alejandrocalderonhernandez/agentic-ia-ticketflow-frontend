@@ -137,7 +137,7 @@ ticketflow-frontend/
 |---|---|---|
 | Componentes (archivo y export) | `PascalCase` | `SeatMap.jsx`, `BookingsTable.jsx` |
 | Carpetas de componente complejo | `PascalCase/` con `index.jsx` interno | `PaymentForm/index.jsx` |
-| Hooks | `camelCase` con prefijo `use` | `useBookings.js`, `useSeatMap.js` |
+| Hooks | `camelCase` con prefijo `use` | `useBoxokings.js`, `useSeatMap.js` |
 | Schemas Zod | `camelCase` + sufijo `.schema.js` | `booking.schema.js` |
 | Endpoints API | `camelCase` + sufijo `Api.js` | `bookingsApi.js` |
 | Slices de estado (Context) | `camelCase` + sufijo `Slice.js` | `purchaseSlice.js` |
@@ -244,4 +244,4 @@ sequenceDiagram
 
 ## 8. Alcance y exclusiones
 
-Conforme a la sección **10. Out of Scope** del PRD, esta arquitectura **no** contempla: SSR, PWA, i18n, registro de usuarios, ni backend propio. La estructura está diseñada exclusivamente como cliente consumidor del mock API descrito en `Context.md` §3.
+Conforme a la sección **10. Out of Scope** del PRD, esta arquitectura **no** contempla: SSR, PWA, i18n, registro de usuarios, ni backend propio. La estructura está diseñada exclusivamente como cliente consumidor del mock API descrito en `Context.md` 3.
