@@ -25,7 +25,6 @@ export const httpClient = axios.create({
  * Request interceptor — adjunta el Bearer token (si existe) a cada
  * request saliente, leyéndolo desde localStorage (Context.md §7.1).
  */
-// TODO UNIT TEST
 function attachAuthToken(
   config: InternalAxiosRequestConfig,
 ): InternalAxiosRequestConfig {
@@ -48,7 +47,6 @@ httpClient.interceptors.request.use(attachAuthToken)
  * - 402 (pago) y el resto de los códigos se propagan para manejo local
  *   en el componente/hook que hizo la llamada (ej. PaymentForm).
  */
-// TODO UNIT TEST
 function handleResponseError(error: AxiosError): Promise<never> {
   const status = error.response?.status
 

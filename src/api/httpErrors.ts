@@ -16,7 +16,6 @@ export interface NormalizedHttpError {
  * No contiene lógica de UI (toasts, redirecciones) — eso vive en los
  * interceptores de httpClient.ts o en los hooks de cada feature.
  */
-// TODO UNIT TEST
 export function normalizeHttpError(error: unknown): NormalizedHttpError {
   const axiosError = error as AxiosError
 

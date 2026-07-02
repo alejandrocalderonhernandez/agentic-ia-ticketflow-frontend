@@ -7,7 +7,6 @@
  * interceptores de httpClient usan este helper para no fallar
  * silenciosamente ante errores 403/500.
  */
-// TODO UNIT TEST
 export function showToastPlaceholder(message: string): void {
   console.warn(`[toast] ${message}`)
 }

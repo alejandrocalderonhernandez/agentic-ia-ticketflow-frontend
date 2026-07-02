@@ -11,6 +11,7 @@ node_modules
 dist
 dist-ssr
 *.local
+coverage
 
 # Claude Code local overrides (personal, not shared with the team)
 .claude/settings.local.json
