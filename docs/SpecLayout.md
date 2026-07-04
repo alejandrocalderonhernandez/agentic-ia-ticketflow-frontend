@@ -1,260 +1,139 @@
-# SpecLayout.md — Especificación de Layout, Rutas y Navegación de TicketFlow
+# SpecLayout — Layout, Navegación y Rutas de TicketFlow
 
-> Basado en `Context.md` (PRD TicketFlow v1.0.0), secciones 3.4 (Responsive Breakpoints), 5.1 (Screen Map), 5.3 (Home/Menu) y 2.2 (Design Principles / paleta Nord).
-> Documento agnóstico de framework — aplica igual a React, Angular o Vue (sección 3.3 del PRD). Todo el código se expresa en JS plano.
+> **Fuente:** Context.md 5.3 (Home / Sidebar), 8.5 (Tabla de Rutas y Guards), 3.4 (Breakpoints responsive). El guard de rutas **consume, no redefine**, `hasToken()` — la función de referencia fijada en Context.md 8.2 y ya traducida en `SpecHttp.md` (módulo de Token Storage). Este documento no vuelve a definir esa función.
+>
+> **Decisión aclarada explícitamente en esta conversación (no documentada en Context.md):** Context.md 5.3 solo especifica *"Sidebar fijo (desktop) / navegación inferior (mobile)"*, sin mencionar el breakpoint Tablet (768px–1024px, definido en 3.4). Se preguntó y se confirmó: **Tablet usa navegación inferior, igual que Mobile — el corte a sidebar ocurre únicamente en Desktop (>1024px)**. Esta decisión se aplica en la sección 3 y se marca como tal (aclaración del usuario, no inferencia de Context.md).
+>
+> Documento agnóstico de framework de UI — no usa sintaxis de React, Angular ni Vue.
 
 ---
 
-## 1. Principio de diseño: Separation of Concerns
+## 1. Separation of Concerns
 
-El layout se divide en responsabilidades independientes, de modo que la navegación, la protección de rutas y la presentación visual no estén acopladas entre sí:
+El layout de TicketFlow se descompone en cuatro responsabilidades independientes, que no deben mezclarse en una sola pieza de código:
 
-| Módulo | Responsabilidad única | No debe hacer |
+| Responsabilidad | Qué hace | Qué NO hace | Depende de |
+|---|---|---|---|
+| **Estructura visual (Layout Shell)** | Renderiza sidebar o nav inferior según el breakpoint actual; recibe la lista de nav items y cuál está activo | No decide autenticación, no hace fetch de datos, no conoce `hasToken()` | Nada — es puramente presentacional |
+| **Guard de rutas (Route Guard)** | Antes de renderizar una ruta protegida, pregunta `hasToken()` (Context.md 8.2/8.5); si no hay token, redirige a `/login` | No sabe cómo se ve el sidebar ni el nav inferior; no hace fetch del perfil | `hasToken()` — ya definida en `SpecHttp.md`, sección 2 |
+| **Perfil de sesión (data-fetching)** | Al montar `/home`, llama a `GET /users/me` para mostrar avatar, nombre y email en el sidebar (Context.md 5.3) | No decide qué layout renderizar ni si la ruta está protegida | El slice `auth` (`user`, `isAuthenticated` — Context.md 8.4 / `SpecState.md` sección 2) |
+| **Estado de navegación activa** | Calcula qué nav item resaltar según la ruta actual | No sabe nada de autenticación ni de breakpoints | La ruta actual únicamente |
+
+Esta separación existe porque cada una cambia por razones distintas: el breakpoint cambia por el tamaño de pantalla, el guard cambia por el estado de sesión, el perfil cambia por la respuesta de `GET /users/me`, y el nav activo cambia por la ruta — mezclarlas acopla cosas que Context.md ya distingue como conceptos separados (7.3 aplica el mismo principio de "una sola dirección de dependencia" al cliente HTTP; aquí se aplica el mismo criterio al layout).
+
+---
+
+## 2. Estructura del Sidebar (Context.md 5.3)
+
+**Elementos, de arriba hacia abajo:**
+
+1. Logo + wordmark de TicketFlow
+2. Elementos de navegación:
+   - 🎫 **Buy tickets** → `/buy` — funcional
+   - 📋 **My tickets** → `/bookings` — funcional
+   - 🔍 **Explore** → deshabilitado, badge *"Soon"* (`// TODO`) — funcionalidad futura sin endpoint en el backend (Context.md 9)
+   - ❤️ **Favorites** → deshabilitado, badge *"Soon"* (`// TODO`) — funcionalidad futura sin endpoint en el backend (Context.md 9)
+3. Sección inferior:
+   - Avatar del usuario + nombre + email — poblado desde el slice `auth` (`user`), tras `GET /users/me` al montar `/home`
+   - Botón **Logout** — invoca el flujo ya definido en `SpecAuth.md` (sección 3): `POST /auth/logout` → `clearToken()` → redirección a `/login`
+
+### 2.1 Dos sentidos distintos de "activo" — aclaración necesaria de lectura
+
+Context.md usa la palabra "activo" con dos significados distintos que no deben confundirse:
+
+1. **Item habilitado/funcional** (Context.md 5.3, junto a "Buy tickets → /buy (activo)"): distingue los nav items que sí funcionan (**Buy tickets**, **My tickets**) de los que están deshabilitados con badge "Soon" (**Explore**, **Favorites**).
+2. **Item visualmente resaltado como seleccionado** (Context.md 5.3: *"El nav item activo se resalta con un borde izquierdo en aurora-orange"*): es el nav item cuya ruta coincide con la ruta actual del navegador. Este es un concepto de "Estado de navegación activa" (sección 1), no de habilitación.
+
+Solo **Buy tickets** y **My tickets** pueden alcanzar el segundo estado (resaltado), porque son las únicas rutas navegables (`/buy`, `/bookings`); **Explore** y **Favorites** nunca pueden estar visualmente activos porque no tienen ruta a la que apuntar.
+
+El color del borde izquierdo es `--color-aurora-orange` (`#D08770`), token ya definido en Context.md 2.2 — no se redefine aquí.
+
+---
+
+## 3. Breakpoint de navegación móvil
+
+Fuente: Context.md 3.4 (tabla de breakpoints) + Context.md 5.3 (layout condicional) + aclaración de esta conversación para el caso Tablet.
+
+| Breakpoint | Ancho | Layout de navegación |
 |---|---|---|
-| `routeTable` | Definir la lista de rutas de la app (path, si requiere auth, componente asociado) | No decide si el usuario puede acceder, solo describe la ruta |
-| `routeGuard` | Decidir si una ruta protegida puede activarse (según sesión) | No sabe cómo se renderiza el sidebar ni el nav |
-| `layoutShell` | Decidir qué variante de navegación mostrar (sidebar vs bottom nav) según el viewport | No sabe qué rutas existen ni si el usuario está autenticado |
-| `activeRouteResolver` | Determinar qué item de navegación está "activo" según la ruta actual | No sabe nada de autenticación ni de breakpoints |
-| `sidebar` / `bottomNav` (presentación) | Renderizar los items de navegación y el estado visual activo | No decide la lista de rutas ni las reglas de guard |
+| Mobile | `< 768px` | Navegación inferior |
+| Tablet | `768px – 1024px` | Navegación inferior *(aclarado en esta conversación — Context.md no lo especifica)* |
+| Desktop | `> 1024px` | Sidebar fijo |
 
-Esta separación permite, por ejemplo, cambiar el breakpoint de navegación móvil sin tocar la lógica de `routeGuard`, o añadir una ruta nueva sin tocar el componente visual del sidebar.
+El punto de corte único es, por lo tanto, **`1024px`**: por encima se renderiza el sidebar fijo; en `1024px` o por debajo, la navegación inferior. Este es el único dato que la "Estructura visual" (sección 1) necesita para decidir qué renderizar — no consulta autenticación ni datos de perfil para tomar esta decisión.
+
+```mermaid
+flowchart LR
+    W[Ancho de viewport] --> D{"> 1024px?"}
+    D -->|Sí| SIDEBAR[Sidebar fijo]
+    D -->|No| BOTTOMNAV["Navegación inferior
+    (cubre Mobile y Tablet)"]
+```
 
 ---
 
-## 2. Tabla de rutas (PRD 5.1)
+## 4. Tabla de Rutas y Guards (Context.md 8.5)
 
-Estructura literal del Screen Map del PRD:
+Reproducida sin modificaciones:
 
+| Ruta | Requiere sesión | Si no autenticado |
+|---|---|---|
+| `/login` | No | — |
+| `/home` | Sí | Redirige a `/login` |
+| `/buy` | Sí | Redirige a `/login` |
+| `/bookings` | Sí | Redirige a `/login` |
+
+**Contrato del guard (Context.md 8.5):** *"El guard, en cualquier framework, se resuelve preguntando `hasToken()` (8.2) antes de renderizar la ruta."* Este documento no redefine `hasToken()` — solo especifica cuándo y sobre qué rutas se invoca.
+
+Relación de anidación de rutas (Context.md 5.1):
 ```
 /login
 /home
-  ├── /buy          (purchase flow — 5 steps)
-  └── /bookings     (my reservations)
+  ├── /buy          (flujo de compra — 5 pasos)
+  └── /bookings     (mis reservaciones)
 ```
+`/buy` y `/bookings` se navegan a través del layout persistente de `/home` (el sidebar/nav inferior descrito en la sección 2 permanece visible mientras se navega entre ellas).
 
-| Ruta | Pantalla | Protegida (requiere sesión) | Layout | Notas |
-|---|---|---|---|---|
-| `/login` | Login | No | Sin sidebar | Público (PRD 5.2) |
-| `/home` | Home / Menu | Sí | Sidebar + contenido | Hub de navegación (PRD 5.3) |
-| `/buy` | Purchase Flow (5 pasos) | Sí | Sidebar + stepper | Item de nav "Buy tickets" (PRD 5.4) |
-| `/bookings` | My Bookings | Sí | Sidebar + tabla | Item de nav "My tickets" (PRD 5.5) |
-
-> Nota: el PRD no especifica si `/buy` y `/bookings` son rutas hijas anidadas de `/home` a nivel de router (ej. `/home/buy`) o rutas hermanas de nivel superior (`/buy`, `/bookings`) que simplemente comparten el layout del sidebar. El diagrama del Screen Map (5.1) usa indentación visual (`├──`), pero el resto del documento (5.4, 5.5) referencia las rutas como `/buy` y `/bookings` sin prefijo `/home`. Este documento asume rutas de nivel superior que **comparten el mismo layout shell** que `/home`, ya que es la interpretación consistente con el resto de las referencias del PRD. **Debe confirmarse con el equipo si se requiere anidación real en el router.**
-
-### 2.1 Definición declarativa (`routeTable`)
-
-```js
-// routing/routeTable.js
-export const routeTable = [
-  { path: '/login', protected: false, layout: 'none' },
-  { path: '/home', protected: true, layout: 'sidebar' },
-  { path: '/buy', protected: true, layout: 'sidebar' },
-  { path: '/bookings', protected: true, layout: 'sidebar' },
-];
-```
-
-Este módulo es puramente declarativo: no importa `routeGuard` ni `layoutShell`, para que agregar/quitar rutas no dependa de conocer las reglas de protección o de presentación.
-
----
-
-## 3. Reglas de Route Guards (PRD 5.3)
-
-**Regla literal del PRD ("What it teaches", sección 5.3):**
-> "Route guards (redirect to login if no token)."
-
-Complementa la regla global de 401 ya definida en `SpecAuth.md` (sección 6), pero actúa en un momento distinto: el route guard evalúa **antes de renderizar** una ruta protegida, sin necesidad de esperar una respuesta HTTP.
-
-```js
-// routing/routeGuard.js
-import { hasToken } from '../services/tokenStorage';
-import { routeTable } from './routeTable';
-
-export function canActivate(path) {
-  const route = routeTable.find((r) => r.path === path);
-
-  if (!route) {
-    return { allowed: false, redirectTo: null }; // ruta inexistente — 404
-  }
-
-  if (!route.protected) {
-    return { allowed: true };
-  }
-
-  return hasToken()
-    ? { allowed: true }
-    : { allowed: false, redirectTo: '/login' };
-}
-```
-
-### 3.1 Reglas resumidas
-
-| Escenario | Resultado |
-|---|---|
-| Ruta pública (`/login`) | Siempre permitida |
-| Ruta protegida + token presente | Permitida |
-| Ruta protegida + sin token | Redirigir a `/login` |
-| Sesión expira durante el uso (401 en cualquier request) | Manejado por el Response Interceptor (`SpecAuth.md`, sección 6), no por `routeGuard` |
-
-`routeGuard` **no** hace la petición `GET /users/me` para validar el token contra el backend — solo verifica su presencia local (PRD no especifica validación de expiración del lado del cliente; la validez real la determina el backend en cada request y se resuelve vía el interceptor 401).
-
----
-
-## 4. Estructura del Sidebar (PRD 5.3)
-
-**Layout:** sidebar fijo en desktop / navegación inferior en mobile.
-
-### 4.1 Elementos del sidebar
-
-```
-Sidebar
-├── Logo + wordmark (TicketFlow)
-├── Navegación
-│   ├── 🎫 Buy tickets   → /buy        (habilitado)
-│   ├── 📋 My tickets    → /bookings   (habilitado)
-│   ├── 🔍 Explore       → disabled, badge "Soon" (// TODO, PRD 8)
-│   └── ❤️ Favorites     → disabled, badge "Soon" (// TODO, PRD 8)
-└── Sección inferior
-    ├── Avatar + nombre + email (desde GET /users/me)
-    └── Botón Logout
-```
-
-### 4.2 Definición declarativa de items de navegación
-
-Separado de `routeTable` porque un item de navegación es un concepto de **presentación** (icono, etiqueta, badge), mientras que `routeTable` es un concepto de **enrutamiento** (path, protección):
-
-```js
-// layout/navItems.js
-export const navItems = [
-  { label: 'Buy tickets', icon: '🎫', path: '/buy', enabled: true },
-  { label: 'My tickets', icon: '📋', path: '/bookings', enabled: true },
-  { label: 'Explore', icon: '🔍', path: null, enabled: false, badge: 'Soon' },
-  { label: 'Favorites', icon: '❤️', path: null, enabled: false, badge: 'Soon' },
-];
-```
-
-> Los items deshabilitados (`Explore`, `Favorites`) corresponden a funcionalidades fuera de alcance del curso (PRD 8, "Future Functionality — TODO").
-
-### 4.3 Sección inferior (usuario + logout)
-- **Fuente de datos:** `GET /users/me`, según PRD 5.3 ("On load → GET /users/me to display user info in sidebar"). Este endpoint y su llamada pertenecen a la capa de datos, no al componente visual del sidebar (Separation of Concerns).
-- **Logout:** dispara `authService.logout()` (definido en `SpecAuth.md`, sección 4) — el sidebar solo invoca la acción, no conoce el detalle de `POST /auth/logout` ni de `tokenStorage`.
-
----
-
-## 5. Breakpoint de navegación móvil (PRD 3.4)
-
-Tabla literal de breakpoints del PRD:
-
-| Breakpoint | Ancho | Target |
-|---|---|---|
-| Mobile | `< 768px` | Smartphones |
-| Tablet | `768px – 1024px` | iPads, laptops pequeñas |
-| Desktop | `> 1024px` | Web estándar |
-
-**Regla de layout (PRD 5.3):** *"Fixed sidebar (desktop) / bottom navigation (mobile)"*.
-
-> El PRD no especifica explícitamente en qué breakpoint exacto ocurre el cambio de sidebar a bottom nav (no dice si Tablet usa sidebar o bottom nav). Dado que el PRD solo menciona dos variantes ("desktop" y "mobile") y no una tercera para tablet, este documento asume que el corte ocurre en el límite de **Mobile** (`< 768px` → bottom nav; `≥ 768px` → sidebar, cubriendo tablet y desktop con el mismo layout). **Esta es una interpretación, no un valor explícito del PRD — debe confirmarse con diseño si Tablet debe comportarse como Mobile en lugar de como Desktop.**
-
-### 5.1 Resolución del layout (`layoutShell`)
-
-```js
-// layout/layoutShell.js
-const MOBILE_BREAKPOINT = 768; // px — PRD 3.4
-
-export function resolveNavVariant(viewportWidth) {
-  return viewportWidth < MOBILE_BREAKPOINT ? 'bottom-nav' : 'sidebar';
-}
-```
-
-Este módulo solo traduce un ancho de viewport a una variante de navegación — no conoce `navItems`, ni `routeGuard`, ni datos de usuario.
-
----
-
-## 6. Comportamiento del estado activo (PRD 5.3)
-
-**Regla literal del PRD:**
-> "Active nav item highlighted with aurora-orange left border."
-
-- Token de color: `--color-aurora-orange` (`#D08770`), definido en la paleta Nord del PRD (sección 2.2).
-- Aplica tanto al sidebar (desktop/tablet) como, por consistencia, al bottom nav (mobile) — el PRD no distingue tratamiento visual del estado activo entre ambas variantes, solo lo describe una vez en el contexto del sidebar.
-
-### 6.1 Resolución del item activo (`activeRouteResolver`)
-
-Separado de la presentación: este módulo solo compara la ruta actual contra `navItems.path`, sin saber cómo se pinta el borde:
-
-```js
-// layout/activeRouteResolver.js
-export function getActiveNavItem(navItems, currentPath) {
-  return navItems.find((item) => item.enabled && item.path === currentPath) ?? null;
-}
-```
-
-### 6.2 Aplicación visual (capa de presentación, pseudocódigo sin framework)
-
-```js
-// El componente de presentación solo consulta el resultado
-// y aplica la clase/estilo correspondiente:
-const activeItem = getActiveNavItem(navItems, currentRoute);
-
-navItems.forEach((item) => {
-  const isActive = item === activeItem;
-  renderNavItem(item, {
-    borderLeft: isActive ? '3px solid var(--color-aurora-orange)' : 'none',
-  });
-});
-```
-
----
-
-## 7. Diagrama Mermaid — Tabla de rutas
+### 4.1 Diagrama Mermaid — flujo de la tabla de rutas
 
 ```mermaid
 flowchart TD
-    Start([Usuario navega a una ruta]) --> Check{¿Ruta protegida?}
+    Start([Usuario navega a una ruta]) --> IsLogin{"¿Ruta = /login?"}
 
-    Check -->|"/login (no protegida)"| Login[Screen /login]
+    IsLogin -->|Sí| RenderLogin["Renderizar /login
+    (sin guard — pública)"]
 
-    Check -->|"/home, /buy, /bookings (protegidas)"| Guard{routeGuard.canActivate}
+    IsLogin -->|No| Guard{"hasToken()? (8.2)"}
 
-    Guard -->|"Sin token"| RedirectLogin[Redirigir a /login]
-    Guard -->|"Con token"| Layout{layoutShell.resolveNavVariant}
+    Guard -->|No| RedirectLogin["Redirigir a /login"]
 
-    Layout -->|"viewport < 768px"| BottomNav[Bottom Navigation]
-    Layout -->|"viewport >= 768px"| Sidebar[Sidebar fijo]
+    Guard -->|Sí| WhichRoute{"¿Qué ruta?"}
 
-    BottomNav --> Home[/home]
-    BottomNav --> Buy[/buy]
-    BottomNav --> Bookings[/bookings]
-
-    Sidebar --> Home
-    Sidebar --> Buy
-    Sidebar --> Bookings
-
-    Home -->|"nav item: Buy tickets"| Buy
-    Home -->|"nav item: My tickets"| Bookings
-    Buy -->|"stepper 5 pasos"| Confirmation[Step 5: Confirmation]
-    Confirmation -->|"View my tickets"| Bookings
-    Confirmation -->|"Buy another"| Buy
-
-    RedirectLogin --> Login
-    Login -->|"POST /auth/login exitoso"| Home
+    WhichRoute -->|/home| RenderHome["Renderizar /home
+    con Sidebar / Nav inferior"]
+    WhichRoute -->|/buy| RenderBuy["Renderizar /buy
+    dentro del layout de /home"]
+    WhichRoute -->|/bookings| RenderBookings["Renderizar /bookings
+    dentro del layout de /home"]
 ```
 
 ---
 
-## 8. Resumen de trazabilidad con Context.md
+## 5. Resumen de invocaciones entre capas
 
-| Sección de este documento | Fuente en Context.md |
-|---|---|
-| Tabla de rutas | 5.1 (Screen Map) |
-| Reglas de Route Guards | 5.3 ("What it teaches") |
-| Estructura del sidebar | 5.3 |
-| Items de navegación (habilitados/deshabilitados) | 5.3, 8 (Future Functionality) |
-| Breakpoint de navegación móvil | 3.4, 5.3 (sidebar desktop / bottom nav mobile) |
-| Estado activo (borde aurora-orange) | 5.3, 2.2 (paleta de color) |
-| Separation of Concerns (módulos) | Elaboración propia a partir del comportamiento descrito en 5.1, 5.3 y 3.4 |
+| Evento | Quién actúa | Función/dato consumido |
+|---|---|---|
+| Navegación a `/home`, `/buy` o `/bookings` | Route Guard | `hasToken()` (Context.md 8.2) |
+| Montaje de `/home` | Capa de perfil de sesión | `GET /users/me` → puebla `auth.user` (`SpecState.md` sección 2) |
+| Click en **Logout** | Capa de perfil de sesión (reutiliza el flujo de `SpecAuth.md`) | `POST /auth/logout` → `clearToken()` (Context.md 8.2) |
+| Resize del viewport | Estructura visual (Layout Shell) | Ancho de viewport vs. `1024px` (sección 3) |
+| Cambio de ruta actual | Estado de navegación activa | Comparación de ruta actual contra `/buy` y `/bookings` |
 
-> ⚠️ **Aclaraciones de fidelidad al contexto (ambigüedades detectadas):**
-> 1. El PRD no confirma si `/buy` y `/bookings` son rutas anidadas de `/home` a nivel de router o rutas hermanas que comparten layout. Se asumió la segunda opción por consistencia con el resto del documento.
-> 2. El PRD no fija el breakpoint exacto del cambio sidebar↔bottom nav (solo distingue "desktop" y "mobile", sin mencionar tablet explícitamente). Se asumió el límite de `768px` (inicio de Mobile) como corte, cubriendo Tablet con el layout de sidebar.
->
-> Ambos puntos deben confirmarse con el equipo de producto/diseño antes de considerarse definitivos.
+Ninguna de estas capas necesita conocer los detalles internos de las otras — el Guard no sabe cómo se ve el sidebar, la Estructura visual no sabe qué es `hasToken()`, y el Estado de navegación activa no sabe nada de sesión.
+
+---
+
+## 6. Pendientes de confirmar
+
+- **`/login` cuando el usuario ya está autenticado:** Context.md 8.5 solo documenta la columna "Si no autenticado" para `/login`; no especifica si un usuario ya autenticado que visita `/login` debe ser redirigido automáticamente a `/home`. No se asume ningún comportamiento — se señala como pendiente.
+- **Contenido propio de `/home` sin sub-ruta seleccionada:** Context.md describe `/home` como el hub con sidebar/nav (5.3) y muestra `/buy` y `/bookings` como anidados (5.1), pero no detalla qué se renderiza en el área de contenido cuando la ruta activa es exactamente `/home` (sin navegar aún a `/buy` ni `/bookings`). No se documenta un estado vacío o de bienvenida para ese caso — se señala como pendiente.

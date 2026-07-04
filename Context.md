@@ -1,9 +1,5 @@
 # TicketFlow — Documento de Requerimientos del Producto
 
-> Versión: 1.2.0 | Estado: Aprobado para desarrollo
-> Changelog v1.1.0: se agrega sección 3.2.1 (Contrato de API — Fuente de Verdad) para eliminar ambigüedad de shapes de datos entre Specs generados de forma independiente.
-> Changelog v1.2.0: se actualiza 3.2.1 — el Postman collection se confirma como **única** fuente de contrato de datos para este proyecto frontend (no se usa el OpenAPI del backend ni se consulta `/api-docs` en vivo). Se agregan códigos de error de negocio y aclaración sobre el patrón de idempotencia real del pago, ambos verificados directamente en el Postman collection.
-
 ---
 
 ## 1. Descripción General del Producto
@@ -113,24 +109,36 @@ docker run -p 3000:3000 debuggerbyte/ticketflow-api:latest
 - **Regla para quien genere un Spec o un ticket a partir de este PRD:** si necesitas describir un payload, una respuesta, un campo o un código de error, y ese detalle no está explícito en el Postman collection, **no lo inventes** — señálalo como pendiente de confirmar en vez de presentarlo como un hecho documentado.
 - El Postman collection debe consultarse directamente (no citarse de memoria) antes de escribir cualquier Spec que involucre llamadas HTTP — en particular `SpecHttp.md`, `SpecAuth.md`, `SpecPurchase.md`, `SpecSeatMap.md` y `SpecBookings.md`.
 
-**Códigos de error de negocio confirmados**
+**Códigos de error confirmados**
 
-El Postman collection valida, contra el backend real, los siguientes códigos de error específicos — no genéricos por status HTTP. Cualquier Spec que diseñe manejo de errores debe usar estos códigos, no inventar otros:
+El Postman collection valida, contra el backend real, los siguientes códigos devueltos por el backend. Se dividen en dos grupos porque tienen orígenes distintos y merecen tratamiento distinto en el interceptor y en los componentes:
+
+*Errores de negocio* — específicos del dominio de TicketFlow, casi siempre requieren un mensaje distinto al genérico:
 
 | Código | Status HTTP | Contexto |
 |---|---|---|
 | `INVALID_CREDENTIALS` | 401 | Login con email o password incorrectos |
-| `UNAUTHORIZED` | 401 | Request protegido sin token |
 | `EVENT_NOT_FOUND` | 404 | Evento inexistente al pedir sus asientos |
 | `SEAT_UNAVAILABLE` | 409 | Intento de reservar un asiento ya ocupado |
 | `BOOKING_NOT_FOUND` | 404 | Cancelación de un booking inexistente |
 | `INVALID_TRANSITION` | 409 | Cancelación de un booking ya cancelado |
+| `PAYMENT_DECLINED` | 402 | Pago rechazado por la simulación (10% de los casos) |
 
-> Estos códigos de negocio son distintos del manejo genérico por status HTTP descrito en la sección 7.1 (401/403/500). El interceptor global de la sección 7.1 sigue aplicando para el status HTTP; el código de negocio específico (`error` en el body) debe manejarse en el componente correspondiente cuando aporte un mensaje más preciso que el genérico.
+*Errores de validación e infraestructura* — genéricos, no específicos del dominio, normalmente cubiertos por el manejo genérico de status HTTP (7.1):
+
+| Código | Status HTTP | Contexto |
+|---|---|---|
+| `VALIDATION_ERROR` | 400 | Body de request con campos inválidos o faltantes |
+| `UNAUTHORIZED` | 401 | Request protegido sin token |
+| `USER_NOT_FOUND` | 404 | Usuario inexistente (ej. `GET /users/me` con token inválido) |
+| `NOT_FOUND` | 404 | Recurso genérico no encontrado, fuera de los casos específicos de arriba |
+| `INTERNAL_SERVER_ERROR` | 500 | Error no controlado del backend |
+
+> Estos códigos son distintos del manejo genérico por status HTTP descrito en la sección 7.1. El interceptor global de 7.1 sigue aplicando para el status HTTP; el código específico (`error` en el body) debe manejarse en el componente correspondiente cuando aporte un mensaje más preciso que el genérico. **Ningún Spec debe inventar códigos de error distintos a los definidos por el backend** — si un caso de error no está en ninguna de estas dos tablas, se señala como pendiente de confirmar, no se asume.
 
 **Patrón de idempotencia del pago**
 
-El Postman collection confirma que `POST /payment/process` **no** recibe ningún header o campo de idempotency key — solo `{ method, simulated }`. El mecanismo real de idempotencia de este proyecto es distinto: el `transactionId` que devuelve `POST /payment/process` se reenvía como parte del body de `POST /bookings` (`payment.transactionId`). Esa reutilización del `transactionId` — no un header nuevo — es la implementación del concepto "Idempotency Key" en este curso (ver `context-02-methodology.md`, mapeo de conceptos a TF-007). Cualquier Spec que mencione Idempotency Key debe describir este mecanismo, no inventar un header adicional.
+El Postman collection confirma que `POST /payment/process` recibe **únicamente** el campo `method`, cuyo valor permitido es `card` o `paypal`. No existe un campo `simulated` ni un header de idempotencia. El mecanismo real de idempotencia de este proyecto es distinto: el `transactionId` que devuelve `POST /payment/process` se reenvía como parte del body de `POST /bookings` (`payment.transactionId`). Esa reutilización del `transactionId` — no un header nuevo — es la implementación del concepto "Idempotency Key" en este proyecto: identifica de forma única el pago ya aprobado que autoriza la creación del booking en el Paso 4 del Purchase Flow (sección 5.4). Cualquier Spec que mencione Idempotency Key debe describir este mecanismo, no inventar un header adicional ni un campo `simulated`.
 
 ### 3.3 Frontend Stack
 El curso es **framework-agnostic**. Los estudiantes eligen su framework preferido:
@@ -281,6 +289,7 @@ La experiencia principal. Un stepper de 5 pasos con transiciones animadas entre 
 
 **Comportamiento:**
 - Al montar → `GET /events`
+- El endpoint `GET /events` **no** devuelve `venueType`. El tipo de venue (`arena`, `halfmoon`, `flat`) se obtiene únicamente mediante `GET /events/:id/seats`, cuando el usuario entra al Paso 3 — no lo infieras ni lo muestres en el listado de eventos.
 - Renderizar un grid responsive de event cards
 - Cada card muestra: imagen del evento, nombre del artista, fecha, hora, ubicación, precio base
 - Click en una card → la card obtiene estado seleccionado (borde naranja)
@@ -546,6 +555,7 @@ Nota: Los pasos pueden navegarse hacia atrás (1→2→3→4), pero no desde el 
 
 **Response interceptor:**
 - En `401` → limpiar token → redirigir a `/login`
+- **Excepción:** `POST /auth/login` está excluido de esta regla. Es el único endpoint público del proyecto (3.2) — su `401` significa credenciales inválidas (`INVALID_CREDENTIALS`, ver 3.2.1), no expiración de sesión. Para esa llamada específica, el `401` debe propagarse tal cual al componente de login, sin `clearToken()` ni redirección.
 - En `403` → mostrar toast: *"No tienes permiso para realizar esta acción"*
 - En `500` → mostrar toast: *"Ocurrió un error inesperado. Intenta nuevamente."*
 - En `402` (payment declined) → se maneja localmente en el componente de payment, no globalmente
@@ -560,9 +570,112 @@ headers:
 
 > Los payloads exactos de cada request/response mencionados en esta sección deben confirmarse contra `docs/ticketflow-api.postman_collection.json` (ver 3.2.1) — esta sección describe la arquitectura del cliente HTTP, no el contrato de datos.
 
+### 7.3 Regla de propiedad: Cliente HTTP vs. Autenticación (previene dependencias circulares)
+
+> **Esta regla existe para resolver un problema real y ya observado:** al diseñarse la arquitectura del cliente HTTP y la del flujo de autenticación por separado, cada una terminó necesitando a la otra para quedar completa — el cliente HTTP necesitaba saber cómo se guarda el token para poder leerlo en su interceptor, y la autenticación necesitaba saber cómo funciona el interceptor para poder integrarse con él. El resultado fue un ciclo A→B→A donde ninguno de los dos documentos era autosuficiente. Esta sección fija una dirección única para que eso no vuelva a pasar.
+
+**Regla (unidireccional, sin excepciones):**
+
+- **Todo lo que forme parte del cliente HTTP en sí mismo** se define aquí, en la sección 7, de forma completa y de una sola vez:
+  - Configuración base (7.2)
+  - Interceptor de request — incluida la lectura del token desde storage
+  - Interceptor de response — incluido el manejo de `401` (limpiar token + redirigir)
+  - El módulo de almacenamiento del token (dónde y cómo se guarda, se lee y se borra), porque los interceptores anteriores dependen de él para funcionar
+- Esto aplica **aunque el contenido esté temáticamente relacionado con autenticación.** El criterio de dónde vive una pieza no es "de qué tema habla", es "qué necesita el cliente HTTP para funcionar de forma completa por sí solo, sin depender de nada que se defina después".
+- **El flujo de autenticación** (pantalla de login, botón de logout, validación de campos, mensajes de error de negocio — sección 5.2 y 5.3) se construye **usando** el cliente HTTP y su módulo de storage ya completos. **Consume, no redefine:** llama a las funciones de guardar/leer/borrar token que ya existen, y llama a `POST /auth/login` / `POST /auth/logout` a través del cliente HTTP ya configurado.
+- **Dirección de la dependencia — una sola vía:** Autenticación → depende de → Cliente HTTP. Nunca al revés. Ningún documento sobre el cliente HTTP debe citar, esperar o depender de algo definido en el flujo de autenticación para estar completo.
+- En términos prácticos para quien genere Specs o tickets a partir de este documento: si estás documentando o implementando el cliente HTTP y llegas a un punto que "suena a autenticación" (ej. qué pasa con el token en un 401), no lo dejes pendiente para más adelante — resuélvelo aquí mismo. La autenticación nunca debe tener que volver a tocar o completar el cliente HTTP.
+- Los nombres exactos del módulo de Token Storage y el contrato de los interceptors están fijados en la sección 8.2 y 8.3 — no son responsabilidad de ningún Spec individual definirlos.
+
 ---
 
-## 8. Funcionalidad Futura (TODO — no implementada en el curso)
+## 8. Arquitectura de Referencia (Abstracta, Agnóstica de Framework)
+
+> **Esta sección es el plano final, no un punto de partida.** Un Spec no diseña lo que está aquí — lo traduce a la sintaxis de React, Angular o Vue. Si un Spec necesita un nombre, un campo o una función que no está en esta sección, no lo inventa: lo señala como pendiente. Esta sección existe para que los 8 prompts de generación de Specs puedan ejecutarse **de forma independiente, en cualquier chat, en cualquier orden**, y aun así producir resultados consistentes entre sí — porque todos parten del mismo plano nombrado, no de lo que otro Spec haya decidido antes.
+
+### 8.1 Estructura de carpetas de referencia
+
+```
+src/
+  http/         → cliente HTTP + interceptors (ver 8.3)
+  services/     → un servicio por recurso: auth, events, seats, payment, bookings
+  state/        → slices de estado (ver 8.4)
+  features/     → login, home, purchase (stepper de 5 pasos), bookings
+  components/   → UI compartida (cards, tablas, badges, layouts)
+```
+
+### 8.2 Módulo de Token Storage — Interfaz de referencia
+
+| Función | Parámetros | Retorna | Se usa en |
+|---|---|---|---|
+| `saveToken` | `token: string` | `void` | Login, tras `200` de `POST /auth/login` |
+| `getToken` | — | `string \| null` | Request interceptor (8.3) |
+| `clearToken` | — | `void` | Logout, y response interceptor en `401` |
+| `hasToken` | — | `boolean` | Route Guards (8.5) |
+
+Estos son los nombres de referencia. Cualquier Spec que toque login, logout, el cliente HTTP o route guards usa exactamente estas cuatro funciones — no redefine el módulo ni le cambia el nombre.
+
+### 8.3 Interceptors — Contrato
+
+- **Request interceptor:** llama a `getToken()`. Si existe, agrega `Authorization: Bearer <token>` al request.
+- **Response interceptor:** en `401`, llama a `clearToken()` y dispara la redirección a `/login` (el mecanismo concreto de redirección — router de React/Angular/Vue — lo define el Spec de HTTP al traducir esto a framework).
+- **Excepción nombrada y cerrada:** `POST /auth/login` no pasa por esta lógica de `401`. Su `401` es el error de negocio `INVALID_CREDENTIALS` (3.2.1), no expiración de sesión — se propaga sin `clearToken()` ni redirección, para que el componente de login lo muestre inline. No hay otros endpoints públicos en el proyecto (3.2), así que esta es la única excepción y no requiere una regla genérica de "endpoints públicos".
+- El comportamiento completo por status code (`403`, `500`, `402`) ya está descrito en 7.1 — esta sección solo fija los nombres de función que el interceptor usa internamente.
+
+### 8.4 Slices de Estado — Referencia
+
+| Slice | Campos principales | Lo consume |
+|---|---|---|
+| `auth` | `user`, `isAuthenticated` | Home (sidebar), Route Guards |
+| `purchase` | `selectedEvent`, `contactDetails`, `selectedSeat`, `paymentResult` | Purchase Flow — los 5 pasos |
+| `seatMap` | `zones`, `seats`, `selectedSeatId` | Paso 3 — selección de asiento |
+| `bookings` | `filters`, `page`, `limit`, `items` | My Bookings |
+
+Estos cuatro slices, con estos nombres y estos campos, son la referencia. Cualquier Spec que maneje estado usa esta forma — no inventa una estructura propia ni le cambia el nombre a un slice.
+
+### 8.5 Tabla de Rutas y Guards
+
+| Ruta | Requiere sesión | Si no autenticado |
+|---|---|---|
+| `/login` | No | — |
+| `/home` | Sí | Redirige a `/login` |
+| `/buy` | Sí | Redirige a `/login` |
+| `/bookings` | Sí | Redirige a `/login` |
+
+El guard, en cualquier framework, se resuelve preguntando `hasToken()` (8.2) antes de renderizar la ruta.
+
+### 8.6 Diagrama de secuencia — Flujo de sesión (Cliente HTTP + Autenticación)
+
+```mermaid
+sequenceDiagram
+    participant U as Usuario
+    participant L as /login
+    participant H as Cliente HTTP (interceptors)
+    participant S as Token Storage
+    participant API as Backend
+
+    U->>L: submit email + password
+    L->>API: POST /auth/login
+    API-->>L: 200 { token, user }
+    L->>S: saveToken(token)
+    L->>U: redirect a /home
+
+    U->>H: request a ruta protegida
+    H->>S: getToken()
+    H->>API: request + Authorization Bearer
+    alt 401
+        API-->>H: 401
+        H->>S: clearToken()
+        H-->>U: redirect a /login
+    else 200
+        API-->>H: 200 + datos
+        H-->>U: respuesta
+    end
+```
+
+---
+
+## 9. Funcionalidad Futura (TODO — no implementada en el curso)
 
 Estas funcionalidades son visibles en la UI como elementos deshabilitados con un badge *"Soon"*. Sirven como ejercicios de extensión para estudiantes que quieran practicar más allá del curso.
 
@@ -575,7 +688,7 @@ Estas funcionalidades son visibles en la UI como elementos deshabilitados con un
 
 ---
 
-## 9. Requerimientos No Funcionales
+## 10. Requerimientos No Funcionales
 
 | Requerimiento | Detalle |
 |---|---|
@@ -588,7 +701,7 @@ Estas funcionalidades son visibles en la UI como elementos deshabilitados con un
 
 ---
 
-## 10. Fuera de Alcance
+## 11. Fuera de Alcance
 
 Los siguientes puntos están explícitamente fuera de alcance para este curso:
 

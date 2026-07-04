@@ -1,285 +1,171 @@
-# SpecSeatMap.md — Especificación del mapa de asientos (Step 3) de TicketFlow
+# SpecSeatMap — Seat Map de TicketFlow (Paso 3)
 
-> Basado en `Context.md` (PRD TicketFlow v1.0.0), sección 5.4 Step 3 ("Select Your Seat"), sección 4 (Seed Data — Venues) y sección 10 (Out of Scope).
-> Documento agnóstico de framework — aplica igual a React, Angular o Vue (sección 3.3 del PRD). Todo el código se expresa en JS/pseudocódigo plano.
+> **Fuente:** Context.md 5.4 Paso 3 (Seleccionar tu Asiento), 8.4 (slice `seatMap`), 11 (Fuera de Alcance). Contrato de datos: `ticketflow-api.postman_collection.json` (Context.md 3.2.1).
+>
+> **Este documento consume, no redefine**, el slice `seatMap` (`zones`, `seats`, `selectedSeatId`) — definido en Context.md 8.4 y ya descrito en `SpecState.md` sección 4. Aquí se detalla la FSM del asiento, los layouts de venue y el manejo de errores, sin cambiar los campos del slice.
+>
+> Documento agnóstico de framework de UI — no usa sintaxis de React, Angular ni Vue.
 
 ---
 
 ## 1. Los 3 layouts de venue
 
-**Fuente de datos:** `GET /events/:id/seats` devuelve `venueType`, `zones` y `seats` (PRD 5.4 Step 3). El `venueType` determina qué componente de layout se renderiza.
+`GET /events/:id/seats` devuelve `venueType`, que determina qué layout renderizar (Context.md 5.4: *"La respuesta incluye `venueType` → determina qué componente de layout renderizar"*). Los tres valores posibles están confirmados en el Postman collection: `"arena" | "halfmoon" | "flat"`.
 
 ### 1.1 Arena (`venueType: "arena"`)
-- Venue seed correspondiente: `ven-001 Nova Arena` (PRD sección 4).
-- Asientos en **círculos concéntricos** alrededor de un escenario central.
-- **4 anillos × 12 asientos = 48 asientos.**
-- Etiqueta de escenario ("Stage") en el centro.
-- **Renderizado explícitamente con SVG** (PRD 5.4, "What it teaches": *"SVG rendering from scratch (arena layout)"*).
+- Asientos organizados en **círculos concéntricos** alrededor de un escenario central
+- **4 anillos × 12 asientos = 48 asientos**
+- **Renderizado con SVG** (Context.md 5.4 — confirmado explícitamente para este layout: *"Renderizado SVG desde cero (layout arena)"*)
+- Label del escenario al centro
 
 ### 1.2 Halfmoon (`venueType: "halfmoon"`)
-- Venue seed correspondiente: `ven-002 Luna Center` (PRD sección 4).
-- Filas con **indentación progresiva** — estilo teatro.
-- **6 filas × 10 asientos = 60 asientos.**
-- Escenario en la parte superior central.
+- Filas con **indentación progresiva** — estilo teatro
+- **6 filas × 10 asientos = 60 asientos**
+- Escenario en la parte superior central
 
 ### 1.3 Flat (`venueType: "flat"`)
-- Venue seed correspondiente: `ven-003 Teatro Ámbar` (PRD sección 4).
-- **Grid rectangular simple.**
-- **8 filas × 10 asientos = 80 asientos.**
-- Escenario en la parte superior.
+- **Grid rectangular simple**
+- **8 filas × 10 asientos = 80 asientos**
+- Escenario arriba
 
-### 1.4 Selección de layout (Separation of Concerns)
-El componente que decide **qué** layout renderizar no debe conocer los detalles internos de cómo se dibuja cada uno:
-
-```js
-// seatmap/layoutResolver.js
-export function resolveLayoutComponent(venueType) {
-  switch (venueType) {
-    case 'arena':    return 'ArenaLayout';
-    case 'halfmoon': return 'HalfmoonLayout';
-    case 'flat':      return 'FlatLayout';
-    default:
-      throw new UnknownVenueTypeError(venueType);
-  }
-}
-```
-
-> ⚠️ El PRD solo indica explícitamente **"Rendered with SVG"** para el layout Arena (5.4, "What it teaches"). No especifica la técnica de renderizado para Halfmoon y Flat — este documento propone SVG también para esos dos layouts por consistencia visual y reutilización de la lógica de estado del asiento (sección 3), pero **no es un requisito literal del PRD** para esos dos casos. Alternativamente podrían implementarse con grid/flex + CSS.
+> **Nota importante sobre tecnología de renderizado:** Context.md confirma SVG explícitamente **solo para Arena**. Para Halfmoon y Flat, Context.md no especifica si el renderizado también es SVG o si se implementa con otra técnica (por ejemplo, una cuadrícula de elementos posicionados con CSS). No se asume que las tres comparten la misma tecnología — se señala como pendiente en la sección 10.
 
 ---
 
-## 2. Leyenda de zonas
+## 2. Estados del asiento
 
-**Regla literal del PRD (5.4 Step 3):**
-> "Zone legend: displayed below the map — zone name, color dot, price."
-
-- Fuente de datos: `zones` en la respuesta de `GET /events/:id/seats` — cada zona define color y precio (PRD 5.4: *"Response includes zones → color and price per zone"*).
-- Ubicación: debajo del mapa de asientos.
-
-```js
-// seatmap/ZoneLegend (pseudocódigo de presentación)
-function renderZoneLegend(zones) {
-  return zones.map((zone) => ({
-    name: zone.name,
-    colorDot: zone.color,
-    priceLabel: `$${zone.price.toFixed(2)}`,
-  }));
-}
-```
-
-### 2.1 Popover de asiento
-**Regla literal del PRD:**
-> "Seat popover: on hover/click of available seat — shows row, column, zone, price."
-
-```js
-// seatmap/seatPopover.js
-export function buildPopoverContent(seat, zone) {
-  return {
-    row: seat.row,
-    col: seat.col,
-    zoneName: zone.name,
-    price: zone.price,
-  };
-}
-```
-> El PRD indica el popover solo para asientos **disponibles** ("of available seat"). No especifica comportamiento de popover sobre asientos ocupados — se asume que no aplica, dado que esos asientos no son interactivos (sección 3).
-
----
-
-## 3. FSM del asiento
-
-### 3.1 Estados documentados (PRD 5.4, tabla de "Seat states")
+Tabla reproducida de Context.md 5.4, con los tokens de color ya definidos en Context.md 2.2 (no se redefinen aquí):
 
 | Estado | Color | Interacción |
 |---|---|---|
-| `available` | `--color-aurora-green` | Clickable |
-| `occupied` | `--color-bg-lighter` | Disabled |
-| `selected` | `--color-aurora-orange` | Clickable (deselecciona) |
+| Available | `--color-aurora-green` | Clickable |
+| Occupied | `--color-bg-lighter` | Disabled |
+| Selected | `--color-aurora-orange` | Clickable (deselecciona) |
 
-### 3.2 Transiciones válidas y aclaración importante
-
-> ⚠️ **Aclaración de fidelidad al contexto:** la solicitud pide modelar la FSM como `available → selected → occupied`, pero Context.md **no documenta una transición de `occupied` disparada por el usuario ni por el sistema en tiempo real**. La sección 10 del PRD (Out of Scope) excluye explícitamente:
-> - "Real-time seat locking (race conditions)"
->
-> Esto significa que, según el contexto, `occupied` es un **estado inicial** que llega ya fijado en la respuesta de `GET /events/:id/seats` (asientos ya vendidos en la seed data), **no** un estado al que un asiento transicione en vivo mientras el usuario interactúa con el mapa. La única transición controlada por el usuario, según el PRD, es `available ↔ selected`.
->
-> Se documenta la FSM completa (incluyendo `occupied`) para cubrir el ciclo de vida del dato, dejando explícito que la flecha `available/selected → occupied` **no está soportada por el alcance actual del backend/PRD** y solo podría materializarse mediante un mecanismo fuera de alcance (ver sección 6, Polling, como alternativa conceptual no implementada).
-
-### 3.3 Tabla de transiciones
-
-| Estado actual | Evento | Estado siguiente | Origen |
-|---|---|---|---|
-| `available` | `SEAT_CLICKED` | `selected` | Usuario — PRD 5.4 ("Selected", clickable) |
-| `selected` | `SEAT_CLICKED` (mismo asiento) | `available` | Usuario — PRD 5.4 ("Clickable — deselects") |
-| `selected` (asiento A) + `SEAT_CLICKED` sobre asiento B disponible | — | A vuelve a `available`, B pasa a `selected` | Selección única — PRD 5.4 Step 3 ("select **one** seat") |
-| `occupied` | `SEAT_CLICKED` | *(sin efecto)* | Estado disabled — PRD 5.4 ("Disabled") |
-| *(cualquiera)* | dato inicial del backend | `occupied` o `available` | Snapshot de `GET /events/:id/seats` — no es una transición runtime, es el estado inicial |
-| `available` / `selected` | *(evento en vivo de otro usuario reservando)* | `occupied` | ⚠️ **No soportado** — "Real-time seat locking" está fuera de alcance (PRD 10) |
-
-### 3.4 Definición declarativa (por asiento individual)
-
-```js
-// seatmap/seatFsm.js
-export function seatTransition(currentState, event) {
-  if (currentState === 'occupied') {
-    return currentState; // disabled — ningún evento de usuario lo modifica (PRD 5.4)
-  }
-
-  if (currentState === 'available' && event === 'SEAT_CLICKED') {
-    return 'selected';
-  }
-
-  if (currentState === 'selected' && event === 'SEAT_CLICKED') {
-    return 'available';
-  }
-
-  return currentState;
-}
-```
-
-### 3.5 Regla de selección única a nivel de mapa (no del asiento individual)
-Separado de la FSM por-asiento: el mapa completo mantiene **como máximo un asiento en `selected`**, ya que el propósito del Step 3 es "select **one** seat" (PRD 5.4):
-
-```js
-// seatmap/selectionCoordinator.js
-export function selectSeat(seats, seatId) {
-  return seats.map((seat) => {
-    if (seat.id === seatId && seat.state === 'available') {
-      return { ...seat, state: 'selected' };
-    }
-    if (seat.id === seatId && seat.state === 'selected') {
-      return { ...seat, state: 'available' }; // deselecciona
-    }
-    if (seat.state === 'selected' && seat.id !== seatId) {
-      return { ...seat, state: 'available' }; // libera el anterior
-    }
-    return seat;
-  });
-}
-```
+Estos tres colores describen el **estado del asiento**, y son distintos del campo `color` que trae cada zona en la respuesta de la API (sección 3) — son dos sistemas de color independientes que no deben confundirse: el color de un asiento en el mapa refleja su estado (`available`/`occupied`/`selected`), mientras que el `color` de una zona se usa específicamente en la leyenda de zonas.
 
 ---
 
-## 4. SVG Rendering
+## 3. Leyenda de zonas
 
-**Aplica de forma explícita y documentada al layout Arena** (ver sección 1.4 para la aclaración sobre Halfmoon/Flat).
+Context.md 5.4: *"Leyenda de zonas: se muestra debajo del mapa — nombre de zona, punto de color, precio."*
 
-### 4.1 Estructura conceptual del SVG del layout Arena
-- 4 anillos concéntricos, 12 asientos por anillo (48 total).
-- Etiqueta "Stage" en el centro.
-- Cada asiento es un elemento gráfico individual (ej. `<circle>` o `<rect>`) posicionado por coordenadas polares (ángulo + radio del anillo).
-
-```js
-// seatmap/arena/computeArenaPositions.js
-// Pseudocódigo — sin sintaxis de framework
-export function computeSeatPosition(ring, seatIndexInRing, totalPerRing = 12) {
-  const angle = (seatIndexInRing / totalPerRing) * 2 * Math.PI;
-  const radius = BASE_RADIUS + ring * RING_SPACING;
-  return {
-    x: CENTER_X + radius * Math.cos(angle),
-    y: CENTER_Y + radius * Math.sin(angle),
-  };
-}
+Los datos vienen del array `zones` de `GET /events/:id/seats`:
+```json
+{ "id": "zon-001", "name": "VIP", "color": "#e94560", "price": 150 }
 ```
+- `name` → nombre de la zona en la leyenda
+- `color` → el "punto de color" de la leyenda (hex confirmado por el Postman collection, ej. `#e94560`)
+- `price` → precio mostrado junto al nombre
 
-### 4.2 Color por estado
-El color de cada asiento en el SVG se resuelve a partir del estado de la FSM (sección 3), no al revés — el SVG es una capa de presentación pura que consulta el estado, nunca lo modifica directamente:
+Las zonas vienen **ordenadas por `price` DESC** (confirmado en el Postman collection).
 
-```js
-function seatColor(state) {
-  switch (state) {
-    case 'available': return 'var(--color-aurora-green)';
-    case 'selected':  return 'var(--color-aurora-orange)';
-    case 'occupied':  return 'var(--color-bg-lighter)';
-    default: return 'var(--color-bg-lighter)';
-  }
-}
-```
+**Distinción crítica del contrato (confirmada en la descripción del Postman collection):** `seat.zone` en `GET /events/:id/seats` es el **ID de zona** (ej. `zon-001`), no el nombre — debe cruzarse contra `zones[].id` para resolver nombre, color y precio de la zona de cada asiento.
+
+**Popover del asiento:** al hacer hover/click sobre un asiento disponible, se muestra fila, columna, zona y precio (Context.md 5.4) — la zona y el precio mostrados en el popover se resuelven con el mismo cruce `seat.zone` → `zones[].id`.
 
 ---
 
-## 5. Error Boundary como fallback
+## 4. FSM del asiento integrada al slice `seatMap`
 
-> ⚠️ **Nota de fidelidad al contexto:** Context.md **no menciona Error Boundaries**. Se incluye aquí porque fue solicitado explícitamente en este encargo, como una capa de resiliencia razonable dado que el mapa de asientos es el componente de mayor complejidad de renderizado del flujo (PRD 5.4, "Complex state management (seat selection)"), pero no es un requisito documentado en el PRD.
+Esta FSM combina dos niveles, ambos dentro del mismo slice:
 
-### 5.1 Propósito
-Aislar fallos de renderizado del mapa de asientos (por ejemplo, datos malformados de `zones`/`seats`, o un `venueType` no reconocido por `layoutResolver`, sección 1.4) para que un error en el SVG del mapa **no tumbe todo el stepper de compra**.
-
-### 5.2 Contrato conceptual (sin sintaxis de framework)
-```
-ErrorBoundary(SeatMapContainer)
-  ├── intenta renderizar: ArenaLayout | HalfmoonLayout | FlatLayout
-  └── si ocurre una excepción durante el render:
-        → renderiza un fallback: "No pudimos cargar el mapa de asientos. Intenta de nuevo."
-        → opcionalmente: botón "Reintentar" que vuelve a solicitar GET /events/:id/seats
-```
-
-### 5.3 Separación de responsabilidad
-El Error Boundary es una capa **externa** a `seatFsm`, `selectionCoordinator` y `layoutResolver` — no contiene lógica de negocio, solo captura errores de render y decide qué UI de reemplazo mostrar. Esto es coherente con la Separation of Concerns aplicada en `SpecAuth.md` y `SpecLayout.md`: cada módulo tiene una única responsabilidad, y "manejar fallos de render" es una responsabilidad propia, distinta de "calcular posiciones SVG" o "resolver el estado del asiento".
-
----
-
-## 6. Polling como alternativa conceptual (no implementada)
-
-> ⚠️ **Nota de fidelidad al contexto:** el PRD excluye explícitamente el "real-time seat locking (race conditions)" del alcance del curso (sección 10, Out of Scope). Por lo tanto, esta sección documenta el polling únicamente como una **alternativa conceptual**, no como algo a implementar en este proyecto.
-
-### 6.1 Problema que resolvería
-Sin actualización en tiempo real, dos usuarios podrían ver el mismo asiento como `available` simultáneamente y ambos intentar seleccionarlo/reservarlo — el PRD acepta esta limitación como parte del alcance del curso.
-
-### 6.2 Descripción conceptual del mecanismo (no implementado)
-```
-Cada N segundos, mientras el usuario está en Step 3:
-  → GET /events/:id/seats (refetch)
-  → Comparar snapshot anterior vs nuevo
-  → Si el asiento actualmente `selected` por el usuario cambió a `occupied`
-    en el servidor → mostrar aviso y forzar deselección
-```
-
-### 6.3 Por qué no se recomienda implementarlo en este proyecto
-- Está explícitamente fuera de alcance (PRD 10).
-- El backend es un mock SQLite que **reinicia en cada restart del contenedor** (PRD 3.1) — no está diseñado para reflejar cambios concurrentes reales entre sesiones.
-- Se documenta únicamente como referencia arquitectónica para una eventual evolución del producto, no como tarea del curso.
-
----
-
-## 7. Diagrama Mermaid — FSM del asiento
+### 4.1 Nivel de slice — ciclo de vida al montar el Paso 3
 
 ```mermaid
 stateDiagram-v2
-    [*] --> available: snapshot inicial\n(GET /events/:id/seats)
-    [*] --> occupied: snapshot inicial\n(GET /events/:id/seats)
-
-    available --> selected: SEAT_CLICKED\n(usuario)
-    selected --> available: SEAT_CLICKED\n(deselección, mismo asiento)
-    selected --> available: se selecciona\notro asiento\n(selección única)
-
-    occupied --> occupied: SEAT_CLICKED\n(sin efecto - disabled)
-
-    available --> occupied: ⚠ No soportado\n(real-time seat locking\nfuera de alcance, PRD 10)
-    selected --> occupied: ⚠ No soportado\n(real-time seat locking\nfuera de alcance, PRD 10)
-
-    note right of occupied
-        Estado recibido como dato inicial
-        del backend, no una transición
-        en vivo dentro del alcance del PRD
-    end note
+    [*] --> idle
+    idle --> loading: mount Paso 3\nGET /events/:id/seats
+    loading --> poblado: 200 OK\nmutación: zones + seats
+    loading --> error_evento: 404 EVENT_NOT_FOUND
+    error_evento --> [*]: comportamiento de UI\nno documentado (pendiente)
+    poblado --> [*]
 ```
+
+`EVENT_NOT_FOUND` (404) ocurre si el evento seleccionado en el Paso 1 ya no existe al momento de pedir su seat map (Context.md confirma este código en el Postman collection). Context.md no documenta qué debe mostrar la UI en este caso — se señala como pendiente (sección 10), igual que ya se hizo en `SpecPurchase.md` sección 7.
+
+### 4.2 Nivel de asiento — selección y reserva
+
+```mermaid
+stateDiagram-v2
+    [*] --> available: seat.status = available (servidor)
+    [*] --> occupied: seat.status = occupied (servidor)
+
+    available --> selected: click\nmutación: selectedSeatId = seatId\n(reemplaza cualquier selección previa —\nselectedSeatId es un único valor, Context.md 8.4)
+
+    selected --> available: click de nuevo (deselección)\nmutación: selectedSeatId = null
+
+    selected --> occupied: POST /bookings responde\n409 SEAT_UNAVAILABLE\nrevalidación: selectedSeatId = null,\nseat.status se corrige a occupied localmente
+
+    selected --> [*]: POST /bookings responde 201\n(booking creado, avanza al Paso 5)
+
+    occupied --> occupied: no clickable, sin transición posible
+```
+
+**Sobre el reemplazo de selección:** `selectedSeatId` es un único valor (no un arreglo, Context.md 8.4), y `POST /bookings` recibe un único `seatId` (confirmado en el Postman collection) — por lo tanto, seleccionar un asiento distinto mientras ya hay uno seleccionado reemplaza la selección anterior. Esto se deduce directamente de la forma singular de ambos campos, no es una regla de negocio añadida.
+
+**Sobre la transición `selected → occupied` por `SEAT_UNAVAILABLE`:** este código (409) ocurre en `POST /bookings` cuando el asiento fue tomado por otro proceso entre la selección y la creación del booking (confirmado en el Postman collection). Al recibir este error, el estado local del asiento estaba desincronizado del backend — la corrección aplicada aquí sigue el mismo principio de **revalidación** ya establecido en `SpecState.md` sección 5.3 para `INVALID_TRANSITION`: en vez de reintentar la misma acción, se corrige el estado local para reflejar la verdad del servidor (el asiento pasa a `occupied`) y se limpia `selectedSeatId`, obligando a elegir otro asiento. El texto exacto del mensaje de error mostrado al usuario no está documentado en Context.md — se señala como pendiente (sección 10), reiterando lo ya anotado en `SpecPurchase.md` sección 7.
 
 ---
 
-## 8. Resumen de trazabilidad con Context.md
+## 5. SVG rendering
 
-| Sección de este documento | Fuente en Context.md |
-|---|---|
-| 3 layouts de venue (dimensiones, escenario) | 5.4 Step 3 (Arena, Halfmoon, Flat) |
-| Leyenda de zonas y popover | 5.4 Step 3 (literal) |
-| FSM del asiento (available/occupied/selected) | 5.4 Step 3 (tabla "Seat states") |
-| Exclusión de transición en vivo a `occupied` | 10 (Out of Scope — "Real-time seat locking") |
-| SVG rendering | 5.4 Step 3, "What it teaches" (explícito solo para Arena) |
-| Error Boundary | ⚠️ No documentado — solicitado en este encargo, propuesta de resiliencia |
-| Polling | ⚠️ No documentado e implícitamente descartado por 10 (Out of Scope) — documentado solo como alternativa conceptual, no implementable en este proyecto |
+Confirmado únicamente para el layout **Arena** (sección 1.1). Los hechos documentados sobre su estructura:
+- Asientos dispuestos en **4 anillos concéntricos** alrededor de un escenario central
+- 12 asientos por anillo (48 en total)
+- Un label de escenario ubicado al centro de los anillos
 
-> ⚠️ **Aclaraciones de fidelidad al contexto (resumen):**
-> 1. La FSM solicitada (`available → selected → occupied`) se documentó completa, pero se dejó explícito que la transición hacia `occupied` en tiempo real **no está soportada** según el PRD (sección 10) — `occupied` es un estado inicial de datos, no un resultado de interacción.
-> 2. SVG está confirmado por el PRD solo para el layout Arena; para Halfmoon y Flat se propone por consistencia, no por requisito explícito.
-> 3. Error Boundary y Polling no aparecen en Context.md; se documentan porque fueron pedidos en este encargo, con Polling marcado explícitamente como "no implementar" dado que contradice el alcance definido en la sección 10 del PRD.
+Context.md no detalla coordenadas, radios ni fórmulas de posicionamiento — solo la disposición conceptual (anillos concéntricos, escenario central). No se inventa una fórmula geométrica específica; su cálculo exacto queda como parte de la implementación del layout Arena, no de este documento.
+
+Para Halfmoon y Flat, la tecnología de renderizado no está confirmada como SVG (ver nota de la sección 1) — se señala como pendiente.
+
+---
+
+## 6. Error Boundary (concepto)
+
+> **Aviso de conocimiento externo:** Context.md no menciona "Error Boundary" en ningún punto. Este concepto se incorpora aquí porque fue solicitado explícitamente en el encargo, no porque esté respaldado por el contexto del proyecto. Lo que sigue es una descripción general de arquitectura de software, no una regla derivada de Context.md.
+
+Un Error Boundary es un mecanismo que envuelve un árbol de componentes y captura errores de renderizado o de ejecución inesperados dentro de él, mostrando una interfaz de repuesto (*fallback*) en lugar de que el error se propague y rompa el resto de la aplicación.
+
+**Relación con lo que sí está documentado:** Context.md 10 (Requerimientos No Funcionales) exige que *"todos los errores de API se muestran al usuario — nunca fallos silenciosos"*. Ese requisito cubre errores de API (los códigos de las secciones 4 y 9), pero no cubre errores inesperados de renderizado (por ejemplo, un `venueType` fuera del enum `arena | halfmoon | flat`, o una forma de dato corrupta). Un Error Boundary alrededor del árbol de componentes del seat map extendería ese mismo principio ("nunca fallos silenciosos") a esa categoría distinta de errores.
+
+Context.md no especifica el contenido exacto de ese fallback (texto, si permite volver al Paso 1, etc.) — se señala como pendiente (sección 10).
+
+---
+
+## 7. Polling (concepto)
+
+> **Aviso de conocimiento externo:** Context.md tampoco menciona "Polling" en ningún punto. Se incorpora aquí únicamente como concepto, por solicitud explícita del encargo — no se afirma que sea un requisito confirmado del proyecto.
+
+Polling es la técnica de repetir una solicitud (en este caso, `GET /events/:id/seats`) a intervalos regulares mientras el usuario permanece en una pantalla, para reducir la ventana de tiempo en la que la información mostrada queda desactualizada respecto al servidor.
+
+**Relación con lo que sí está documentado:** Context.md 11 excluye explícitamente de alcance el **"Bloqueo de asientos en tiempo real (race conditions)"**. Polling es una técnica distinta y más débil que un bloqueo en tiempo real: refrescar periódicamente el seat map *reduciría* la probabilidad de toparse con `SEAT_UNAVAILABLE` al reservar, pero no la elimina — no garantiza exclusividad del asiento como sí lo haría un bloqueo real. Por eso mencionar Polling aquí como concepto no contradice la exclusión de alcance de Context.md 11, pero tampoco confirma que deba implementarse: Context.md no define un intervalo, ni condiciones de activación, ni si esta técnica forma parte del proyecto.
+
+---
+
+## 8. Errores de negocio relevantes al Seat Map
+
+| Código | Status | Endpoint | Efecto en la FSM |
+|---|---|---|---|
+| `EVENT_NOT_FOUND` | 404 | `GET /events/:id/seats` | Nivel de slice — estado `error_evento` (sección 4.1); comportamiento de UI no documentado |
+| `SEAT_UNAVAILABLE` | 409 | `POST /bookings` | Nivel de asiento — transición `selected → occupied` (sección 4.2), revalidación |
+
+---
+
+## 9. Consumo del slice — resumen
+
+| Campo del slice `seatMap` | Se mutan en | Lo consumen |
+|---|---|---|
+| `zones` | `GET /events/:id/seats` (200) | Leyenda de zonas (sección 3), popover del asiento |
+| `seats` | `GET /events/:id/seats` (200); corrección local ante `SEAT_UNAVAILABLE` | Renderizado del layout (sección 1), colores de estado (sección 2) |
+| `selectedSeatId` | Click en asiento `available`; se limpia en deselección o ante `SEAT_UNAVAILABLE` | Habilitación del botón **Next** (Context.md 5.4); payload de `POST /bookings` (`SpecPurchase.md` sección 6.2) |
+
+---
+
+## 10. Pendientes de confirmar
+
+- **Tecnología de renderizado de Halfmoon y Flat:** Context.md solo confirma SVG para Arena; no especifica si los otros dos layouts también usan SVG o una técnica distinta.
+- **Comportamiento de UI ante `EVENT_NOT_FOUND` al montar el Paso 3:** mensaje, y si se permite volver al Paso 1 — no documentado.
+- **Comportamiento de UI ante `SEAT_UNAVAILABLE` tras un intento de reserva:** texto del mensaje mostrado al usuario — no documentado (ya señalado también en `SpecState.md` y `SpecPurchase.md`).
+- **Contenido exacto de un eventual fallback de Error Boundary:** no documentado — concepto introducido por fuera del contexto (sección 6).
+- **Parámetros de un eventual Polling** (intervalo, activación/desactivación): no documentados — concepto introducido por fuera del contexto, no un requisito confirmado (sección 7).

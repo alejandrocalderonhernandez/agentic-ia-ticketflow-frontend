@@ -1,338 +1,173 @@
-# SpecBookings.md — Especificación de la pantalla My Bookings de TicketFlow
+# SpecBookings — My Bookings (`/bookings`)
 
-> Basado en `Context.md` (PRD TicketFlow v1.0.0), sección 5.5 (My Bookings) y sección 6.3 (Booking State Machine).
-> Complementa `SpecState.md` (donde `bookingsSlice` y su FSM ya se introdujeron a nivel de store global) — este documento profundiza específicamente en el comportamiento de la pantalla `/bookings`.
-> Documento agnóstico de framework — aplica igual a React, Angular o Vue (sección 3.3 del PRD). Todo el código se expresa en JS plano.
+> **Fuente:** Context.md 5.5 (My Bookings), 6.3 (Booking State Machine), 8.4 (slice `bookings`). Contrato de datos: `ticketflow-api.postman_collection.json` (Context.md 3.2.1).
+>
+> **Este documento consume, no redefine**, el slice `bookings` (`filters`, `page`, `limit`, `items`) — definido en Context.md 8.4 y ya descrito en `SpecState.md` sección 5. Este Spec detalla la sincronización con la URL, el debounce, la paginación y la FSM de cancelación con su estrategia de revalidación, sin cambiar los campos del slice.
+>
+> Documento agnóstico de framework de UI — no usa sintaxis de React, Angular ni Vue.
 
 ---
 
-## 1. URL as State para filtros
+## 1. URL as State — filtros
 
-**Regla literal del PRD (5.5):**
-> "Filters are serialized as URL query params — the URL is the source of truth."
+Context.md 5.5 es explícito: **"Los filtros se serializan como URL query params — la URL es la source of truth"**.
 
-### 1.1 Filtros documentados
+| Filtro (UI) | Tipo | Query param | Confirmado en |
+|---|---|---|---|
+| Búsqueda por evento | Text input | `eventName` | Context.md 5.5 / Postman collection |
+| Status | Select dropdown | `status` | Context.md 5.5 / Postman collection (`confirmed \| pending \| cancelled`) |
+| Date from | Date picker | `dateFrom` | Context.md 5.5 / Postman collection (`YYYY-MM-DD`, inclusive) |
+| Date to | Date picker | `dateTo` | Context.md 5.5 / Postman collection (`YYYY-MM-DD`, inclusive) |
+| — | — | `page` | Postman collection (default `1`) |
+| — | — | `limit` | Postman collection (default `10`, máximo `50`, clamped por el servidor) |
 
-| Filtro | Tipo | Query param |
-|---|---|---|
-| Búsqueda por evento | Texto | `eventName` |
-| Estado | Select (`confirmed`\|`pending`\|`cancelled`) | `status` |
-| Fecha desde | Date picker | `dateFrom` |
-| Fecha hasta | Date picker | `dateTo` |
+**Consecuencia directa de "la URL es la source of truth":** los campos `filters`, `page` y `limit` del slice `bookings` deben mantenerse sincronizados con estos query params en ambas direcciones:
+- Un cambio en la URL (navegación, botón atrás/adelante del navegador, un enlace compartido) actualiza el slice y dispara `GET /bookings` con esos valores.
+- Un cambio en el slice originado por interacción del usuario (escribir en el buscador, elegir un status, elegir fechas, cambiar de página) actualiza la URL correspondiente.
 
-A esto se suman los parámetros de paginación (sección 3): `page`, `limit`.
-
-### 1.2 Principio: la URL manda, el store es una proyección
-El estado de filtros **no se origina** en un store en memoria — se **deriva** de la URL en cada carga/cambio, y cualquier interacción del usuario (escribir en el buscador, cambiar el status) **actualiza primero la URL**, y es ese cambio de URL el que dispara el refetch. Esto evita tener dos fuentes de verdad divergentes (URL vs estado interno).
-
-```js
-// bookings/urlState.js
-export function readFiltersFromUrl(searchParams) {
-  return {
-    eventName: searchParams.get('eventName') ?? '',
-    status: searchParams.get('status') ?? null,
-    dateFrom: searchParams.get('dateFrom') ?? null,
-    dateTo: searchParams.get('dateTo') ?? null,
-    page: Number(searchParams.get('page') ?? 1),
-    limit: Number(searchParams.get('limit') ?? 10), // default 10 — PRD 5.5
-  };
-}
-
-export function writeFiltersToUrl(currentSearchParams, patch) {
-  const next = new URLSearchParams(currentSearchParams);
-
-  Object.entries(patch).forEach(([key, value]) => {
-    if (value === null || value === '' || value === undefined) {
-      next.delete(key);
-    } else {
-      next.set(key, String(value));
-    }
-  });
-
-  // Cambiar cualquier filtro resetea la página a 1 — evita quedar
-  // en una página que ya no existe tras acotar los resultados.
-  if (!('page' in patch)) {
-    next.set('page', '1');
-  }
-
-  return next;
-}
-```
-
-### 1.3 Efecto: refetch impulsado por cambios de URL
-```js
-// bookings/effects.js
-// Pseudocódigo — sin sintaxis de framework. En cualquier framework,
-// este efecto se dispara "cuando cambian los searchParams de la URL".
-export async function onUrlFiltersChange(httpClient, searchParams) {
-  const filters = readFiltersFromUrl(searchParams);
-  const response = await httpClient.get('/bookings', { params: filters });
-  return response.data; // { items, total, page, limit } — esquema exacto no detallado en Context.md
-}
-```
-
-> ⚠️ El PRD no especifica el esquema exacto de la respuesta de `GET /bookings` (si incluye `total`, `totalPages`, etc.) — solo que soporta "filters and pagination" (PRD 3.2). Se asume una respuesta con metadatos de paginación por ser el patrón estándar; debe confirmarse contra `http://localhost:3000/api-docs`.
+El mecanismo concreto de esa sincronización (listener de ruta, efecto reactivo, etc.) depende del framework y no se define en este documento agnóstico.
 
 ---
 
 ## 2. Debounce en `eventName`
 
-**Regla literal del PRD (5.5):**
-> "Filters are applied in real time (debounced) or on submit button — TBD per framework."
+Context.md 5.5 documenta esto como una decisión abierta: **"Los filtros se aplican en tiempo real (con debounce) o mediante botón submit — TBD según framework."**
 
-> ⚠️ **Nota de fidelidad al contexto:** el propio PRD marca esta decisión como **"TBD per framework"** — es decir, Context.md **no fija** si se debe usar debounce o un botón de submit, ni especifica el retardo en milisegundos, ni indica si el debounce aplica a todos los filtros o solo a alguno. Este encargo pide específicamente debounce en `eventName`, lo cual es la interpretación más razonable dentro de lo permitido por el PRD: `eventName` es el único filtro de **texto libre** (los demás son `select` o `date picker`, que no generan un evento por cada tecla), por lo que es el candidato natural para debounce. Esto se documenta como decisión tomada dentro del espacio de ambigüedad que el propio PRD deja abierto, no como un valor que el PRD dicte.
+El encargo pide documentar específicamente el comportamiento de debounce para el campo de búsqueda por evento (`eventName`). Esto resuelve esa decisión abierta **para este campo puntual**, optando por la rama de "tiempo real con debounce" — una de las dos opciones que el propio Context.md ya contempla como válidas.
 
-### 2.1 Implementación conceptual
-```js
-// bookings/debounce.js
-export function debounce(fn, delayMs) {
-  let timeoutId;
-  return (...args) => {
-    clearTimeout(timeoutId);
-    timeoutId = setTimeout(() => fn(...args), delayMs);
-  };
-}
-```
+**Justificación de por qué esto aplica solo a `eventName`:** es el único filtro que es un input de texto libre, donde cada tecla presionada generaría una request si se aplicara sin demora. Los otros tres filtros (`status`, `dateFrom`, `dateTo`) son controles discretos (select / date picker) que cambian de valor en un solo evento, no en una secuencia continua de eventos — no tienen la misma necesidad de debounce, y Context.md no indica lo contrario.
 
-```js
-// bookings/eventNameFilter.js
-import { debounce } from './debounce';
-import { writeFiltersToUrl } from './urlState';
+**Flujo:**
+1. El usuario escribe en el campo de búsqueda por evento.
+2. Se espera una pausa en el tecleo (el debounce) antes de:
+   - Actualizar el query param `eventName` en la URL (sección 1).
+   - Actualizar `filters.eventName` en el slice.
+   - Disparar `GET /bookings?eventName=<valor>&...` con el resto de filtros/paginación vigentes.
+3. Si el usuario sigue escribiendo antes de que la pausa se cumpla, el temporizador del debounce se reinicia y no se dispara ninguna request intermedia.
 
-const DEBOUNCE_MS = 400; // valor propuesto — no especificado en Context.md
-
-export const onEventNameInputChange = debounce((value, searchParams, updateUrl) => {
-  const nextParams = writeFiltersToUrl(searchParams, { eventName: value });
-  updateUrl(nextParams);
-}, DEBOUNCE_MS);
-```
-
-### 2.2 Filtros no debounced
-- `status`, `dateFrom`, `dateTo` se aplican **inmediatamente** al cambiar (son eventos discretos de un `select`/`date picker`, no tecleo continuo) — no requieren debounce por su propia naturaleza de interacción.
+> Context.md no especifica la duración exacta del debounce en milisegundos — se señala como pendiente (sección 9).
 
 ---
 
 ## 3. Paginación
 
-**Reglas literales del PRD (5.5):**
-> "Controlled by `page` and `limit` query params. Pagination bar at bottom: Previous, page numbers, Next. Default: 10 records per page."
+Confirmado en el Postman collection para `GET /bookings`:
 
-### 3.1 Estado de paginación (deriva de la URL, sección 1)
-```js
-{ page: 1, limit: 10 } // default limit: 10 — PRD 5.5
+| Query param | Default | Límite |
+|---|---|---|
+| `page` | `1` | — |
+| `limit` | `10` | Máximo `50` (clamped por el servidor) |
+
+Respuesta:
+```json
+{ "data": [ ... ], "pagination": { "page": 1, "limit": 10, "total": 2, "totalPages": 1 } }
 ```
 
-### 3.2 Navegación de paginación
-```js
-// bookings/pagination.js
-import { writeFiltersToUrl } from './urlState';
+**Barra de paginación inferior:** Previous, números de página, Next (Context.md 5.5). Cambiar de página actualiza el query param `page` (sección 1), actualiza `slice.page`, y dispara `GET /bookings` con los mismos `filters`/`limit` vigentes y el nuevo `page`.
 
-export function goToPage(searchParams, updateUrl, targetPage) {
-  const nextParams = writeFiltersToUrl(searchParams, { page: targetPage });
-  updateUrl(nextParams);
-}
-```
-
-- **Previous:** `goToPage(current, updateUrl, page - 1)` — deshabilitado si `page === 1`.
-- **Next:** `goToPage(current, updateUrl, page + 1)` — deshabilitado si `page` es la última disponible (según metadatos de la respuesta, sección 1.3).
-- **Números de página:** cada número invoca `goToPage` con el valor correspondiente.
-
-> El PRD no detalla el rango de números de página a mostrar (ej. ventana de 5 páginas, elipsis, etc.) — esto queda a criterio de implementación visual, sin afectar la lógica de estado aquí descrita.
+> **Gap ya señalado en `SpecState.md` sección 5.4, reiterado aquí por ser directamente relevante:** el slice `bookings` fijado en Context.md 8.4 solo declara `filters`, `page`, `limit`, `items` — no incluye `total` ni `totalPages`, aunque la barra de paginación los necesita para calcular cuántos números de página mostrar. No se inventa un campo adicional al slice; se señala como pendiente (sección 9).
+>
+> Context.md tampoco especifica si cambiar un filtro reinicia `page` a `1` — se señala como pendiente (sección 9), no se asume ese comportamiento aunque sea una práctica común.
 
 ---
 
-## 4. FSM de Bookings (`confirmed` / `pending` / `cancelled`)
+## 4. FSM de bookings — usando el slice `bookings` (8.4)
 
-**Regla literal del PRD (6.3, Booking State Machine):**
-```
-[confirmed] ──→ [cancelled]  (terminal — non-reversible)
-[pending]   ──→ [cancelled]  (terminal — non-reversible)
-[cancelled] ──→ ✗ (cannot transition — returns 409)
-```
-
-### 4.1 Definición declarativa
-```js
-// bookings/bookingFsm.js
-export const bookingFsm = {
-  states: {
-    confirmed: { on: { CANCEL: 'cancelled' } },
-    pending: { on: { CANCEL: 'cancelled' } },
-    cancelled: { on: {} }, // terminal — cualquier intento de transición es inválido
-  },
-};
-
-export function bookingTransition(currentStatus, event) {
-  const transitions = bookingFsm.states[currentStatus]?.on ?? {};
-  return transitions[event] ?? currentStatus; // sin transición válida -> se mantiene igual
-}
-```
-
-### 4.2 Badges de estado (PRD 5.5)
-
-| Status | Color |
-|---|---|
-| `confirmed` | `--color-aurora-green` |
-| `pending` | `--color-aurora-yellow` |
-| `cancelled` | `--color-aurora-red` |
-
-### 4.3 Regla de visibilidad del botón Cancel (PRD 5.5, literal)
-> "Button only visible/enabled if status is `confirmed` or `pending`."
-
-```js
-// bookings/cancelButtonVisibility.js
-export function canShowCancelButton(status) {
-  return status === 'confirmed' || status === 'pending';
-}
-```
-
-Esta función se apoya directamente en la FSM (sección 4.1): un botón de cancelar solo tiene sentido si existe una transición `CANCEL` válida desde el estado actual.
-
----
-
-## 5. Optimistic Updates al cancelar
-
-**Regla literal del PRD (5.5, Cancel behavior):**
-> "Click → confirmation modal: 'Are you sure you want to cancel this booking?' On confirm → `PATCH /bookings/:id/cancel`. On success → update row status in table (optimistic update)."
-
-### 5.1 Secuencia
-1. Click en **Cancel** → abrir modal de confirmación (estado local del componente, no del store — ver `SpecState.md` sección 2.2).
-2. Confirmar → aplicar el update optimista **antes o junto con** la llamada a `PATCH /bookings/:id/cancel`.
-3. Si la llamada falla, revertir.
-
-```js
-// bookings/optimisticCancel.js
-import { bookingTransition } from './bookingFsm';
-
-export function applyOptimisticCancel(items, bookingId) {
-  return items.map((booking) =>
-    booking.id === bookingId
-      ? { ...booking, status: bookingTransition(booking.status, 'CANCEL'), _optimistic: true }
-      : booking
-  );
-}
-
-export function revertOptimisticCancel(items, bookingId, previousStatus) {
-  return items.map((booking) =>
-    booking.id === bookingId
-      ? { ...booking, status: previousStatus, _optimistic: false }
-      : booking
-  );
-}
-```
-
-```js
-// bookings/cancelBooking.js
-import httpClient from '../http/client';
-import { applyOptimisticCancel, revertOptimisticCancel } from './optimisticCancel';
-
-export async function cancelBooking(items, bookingId, updateItems) {
-  const previous = items.find((b) => b.id === bookingId);
-  updateItems(applyOptimisticCancel(items, bookingId));
-
-  try {
-    await httpClient.patch(`/bookings/${bookingId}/cancel`);
-    // éxito -> el estado optimista ya es el correcto; sección 6 decide si revalidar
-  } catch (error) {
-    if (error.response?.status === 409) {
-      // Ya estaba cancelado en el backend — el estado optimista coincide,
-      // no hay nada que revertir, pero sí conviene revalidar (sección 6.3).
-      return { conflict: true };
-    }
-    // Cualquier otro error -> revertir
-    updateItems(revertOptimisticCancel(items, bookingId, previous.status));
-    throw error;
-  }
-}
-```
-
----
-
-## 6. Revalidation posterior
-
-> ⚠️ **Nota de fidelidad al contexto:** el PRD documenta explícitamente el *optimistic update* (sección 5) como el mecanismo de actualización tras cancelar, pero **no** describe una revalidación/refetch posterior contra el servidor. Esta sección responde a lo solicitado en este encargo como una capa complementaria, dejando explícito que **no es un requisito literal del PRD**.
-
-### 6.1 Cuándo revalidar
-El optimistic update por sí solo puede dejar la vista inconsistente en dos escenarios que el PRD no cubre explícitamente:
-1. El filtro activo (`status`) **excluye** `cancelled` → la fila recién cancelada debería desaparecer de la vista filtrada, no solo cambiar de badge.
-2. La cancelación devolvió `409` (booking ya cancelado por otra pestaña/sesión) → el estado local podría no coincidir exactamente con el backend (ej. timestamps u otros campos no reflejados por el optimistic update).
-
-### 6.2 Revalidación por cambio de filtro efectivo
-```js
-// bookings/revalidation.js
-export async function revalidateIfNeeded(httpClient, filters, pagination) {
-  const filterExcludesCancelled = filters.status && filters.status !== 'cancelled';
-
-  if (!filterExcludesCancelled) {
-    return null; // el optimistic update es suficiente, se evita una llamada de red
-  }
-
-  const response = await httpClient.get('/bookings', {
-    params: { ...filters, ...pagination },
-  });
-
-  return response.data; // reemplaza items + metadatos de paginación
-}
-```
-
-### 6.3 Revalidación por conflicto (`409`)
-```js
-export async function revalidateSingleBooking(httpClient, items, bookingId) {
-  // El PRD no expone un GET /bookings/:id individual (sección 3.2 solo lista
-  // GET /bookings, en plural, con filtros). Ante un 409, la alternativa
-  // documentable es revalidar la página completa con los filtros actuales.
-  const response = await httpClient.get('/bookings', {
-    params: { /* filtros y paginación actuales */ },
-  });
-  return response.data;
-}
-```
-
-> ⚠️ El PRD no define un endpoint `GET /bookings/:id` (solo aparece `GET /bookings` en plural, PRD 3.2). Por lo tanto, cualquier revalidación puntual de un solo booking debe implementarse como un refetch de la página completa con los filtros vigentes — no como una consulta aislada por id.
-
----
-
-## 7. Diagrama Mermaid — FSM de Bookings
+### 4.1 Nivel de lista
 
 ```mermaid
 stateDiagram-v2
-    [*] --> confirmed: creado tras pago aprobado\n(POST /bookings)
-    [*] --> pending: creado con status inicial pending
+    [*] --> idle
+    idle --> loading: mount /bookings, o cambio de\nfilters/page/limit (secciones 1-3)\nGET /bookings?filters&page&limit
+    loading --> vacio: 200 OK, data = []\nEstado vacío (Context.md 5.5)
+    loading --> con_datos: 200 OK, data.length > 0\nmutación: items
+    vacio --> loading: cambio de filtros
+    con_datos --> loading: cambio de filtros o de página
+```
 
-    confirmed --> cancelled: CANCEL\n[PATCH /bookings/:id/cancel]\n(optimistic update)
-    pending --> cancelled: CANCEL\n[PATCH /bookings/:id/cancel]\n(optimistic update)
+**Estado vacío** (Context.md 5.5): ilustración + mensaje *"Aún no tienes reservaciones"* + botón CTA **Buy your first ticket** → navega a `/buy`.
 
-    cancelled --> cancelled: CANCEL (repetido)\n⚠ backend responde 409\n(no hay transición real)
+Errores globales de esta llamada (`401`, `403`, `500`) ya están cubiertos por el response interceptor (`SpecHttp.md` sección 3.2) — no se redefinen aquí.
 
-    note right of cancelled
-        Estado terminal (PRD 6.3):
-        no reversible, no admite
-        nuevas transiciones
-    end note
+### 4.2 Nivel de ítem — Booking State Machine (Context.md 6.3)
 
-    note left of confirmed
-        Botón "Cancel" visible/habilitado
-        solo en confirmed o pending
-        (PRD 5.5)
-    end note
+```
+[confirmed] ──→ [cancelled]  (terminal — non-reversible)
+[pending]   ──→ [cancelled]  (terminal — non-reversible)
+[cancelled] ──→ ✗ (no puede transicionar — devuelve 409)
+```
+
+El botón de cancelar solo es visible/habilitado si el `status` del ítem es `confirmed` o `pending` (Context.md 5.5) — la UI ya previene la mayoría de los intentos inválidos, pero el backend es la fuente de verdad final (sección 5).
+
+---
+
+## 5. Optimistic Update al cancelar y Revalidación posterior
+
+### 5.1 Por qué no basta una actualización optimista simple
+
+El Postman collection confirma que la cancelación **no es idempotente**: cancelar dos veces el mismo booking devuelve `409 INVALID_TRANSITION`, no `200`. Esto significa que si el estado local de `items` está desactualizado respecto al backend (otra pestaña ya canceló el mismo booking, o el usuario alcanzó a interactuar antes de que el botón se deshabilitara), el intento de cancelación puede fallar aunque la UI mostrara el botón como disponible.
+
+### 5.2 Secuencia
+
+1. El usuario hace click en **Cancelar** sobre un ítem con `status` `confirmed` o `pending`.
+2. Se muestra el modal de confirmación: *"¿Seguro que quieres cancelar esta reservación?"* (Context.md 5.5, texto literal).
+3. Al confirmar → `PATCH /bookings/:id/cancel`.
+4. **En éxito (`200`):**
+   ```json
+   { "id": "TF-001", "status": "cancelled", "cancelledAt": "2026-07-04T16:00:00.000Z" }
+   ```
+   Se actualiza únicamente el ítem correspondiente dentro de `items`, con el nuevo `status` y `cancelledAt` — esta es la "optimistic update" que documenta Context.md 5.5 (*"En éxito → actualizar el status de la fila en la tabla (optimistic update)"*), aplicada tras la confirmación del servidor.
+5. **En error `409 INVALID_TRANSITION`:**
+   ```json
+   { "error": "INVALID_TRANSITION", "message": "This booking cannot be cancelled in its current state" }
+   ```
+   El estado local de ese ítem estaba desincronizado del backend. Se aplica **revalidación**, no reintento:
+   - Se descarta cualquier mutación local que se hubiera aplicado por anticipado sobre ese ítem.
+   - Se vuelve a ejecutar `GET /bookings` con los `filters`, `page` y `limit` **actuales** del slice (sección 1), para traer el estado real de la página visible.
+   - `items` se reemplaza por completo con la respuesta revalidada.
+6. **En error `404 BOOKING_NOT_FOUND`:**
+   ```json
+   { "error": "BOOKING_NOT_FOUND", "message": "Booking not found" }
+   ```
+   Mismo principio de revalidación que en el punto 5 — el booking ya no existe o no pertenece al usuario, así que la única fuente confiable es un nuevo `GET /bookings`.
+
+> Context.md no especifica el texto exacto del mensaje de error que debe mostrarse al usuario ante `409 INVALID_TRANSITION` o `404 BOOKING_NOT_FOUND` (a diferencia del texto del modal de confirmación, que sí está documentado literalmente) — se señala como pendiente (sección 9).
+
+### 5.3 Diagrama Mermaid — FSM de cancelación con Optimistic Update y Revalidación
+
+```mermaid
+stateDiagram-v2
+    [*] --> confirmed_o_pending: item con status confirmed/pending\n(botón Cancelar visible)
+
+    confirmed_o_pending --> modal_confirmacion: click en Cancelar
+    modal_confirmacion --> confirmed_o_pending: usuario cancela el modal
+    modal_confirmacion --> cancelando: usuario confirma\nPATCH /bookings/:id/cancel
+
+    cancelando --> cancelled: 200 OK\nOptimistic Update:\nmutación local del ítem\n(status + cancelledAt)
+    cancelled --> [*]
+
+    cancelando --> revalidando: 409 INVALID_TRANSITION\no 404 BOOKING_NOT_FOUND
+    revalidando --> confirmed_o_pending: GET /bookings\ncon filters/page/limit vigentes\nitems reemplazado por completo
+    revalidando --> cancelled: GET /bookings revela\nque ya estaba cancelled
 ```
 
 ---
 
-## 8. Resumen de trazabilidad con Context.md
+## 6. Errores de negocio relevantes a My Bookings
 
-| Sección de este documento | Fuente en Context.md |
-|---|---|
-| URL as State para filtros | 5.5 ("the URL is the source of truth") |
-| Debounce en `eventName` | 5.5 (mención genérica "debounced... TBD per framework") — aplicación específica a `eventName` es interpretación de este encargo |
-| Paginación (`page`, `limit`, default 10) | 5.5 (literal) |
-| FSM de Bookings | 6.3 (literal) |
-| Badges de estado | 5.5 (tabla "Status badges") |
-| Visibilidad del botón Cancel | 5.5 (literal) |
-| Optimistic Update al cancelar | 5.5 (literal) |
-| Revalidation posterior | ⚠️ No documentado en el PRD — propuesta solicitada en este encargo |
-| Ausencia de `GET /bookings/:id` | 3.2 (tabla de endpoints — solo existe `GET /bookings` en plural) |
+| Código | Status | Endpoint | Efecto en la FSM |
+|---|---|---|---|
+| `BOOKING_NOT_FOUND` | 404 | `PATCH /bookings/:id/cancel` | Revalidación (sección 5.2, punto 6) |
+| `INVALID_TRANSITION` | 409 | `PATCH /bookings/:id/cancel` | Revalidación (sección 5.2, punto 5) |
 
-> ⚠️ **Aclaraciones de fidelidad al contexto:**
-> 1. El PRD deja explícitamente abierta la decisión debounce vs submit ("TBD per framework") — se documentó debounce en `eventName` porque fue lo solicitado en este encargo y es la interpretación más consistente con el tipo de campo (texto libre vs selects/date pickers).
-> 2. El valor de `400ms` para el debounce es una propuesta razonable, no un valor especificado en Context.md.
-> 3. La Revalidation posterior a la cancelación no está descrita en el PRD (que solo pide optimistic update) — se documenta como capa adicional, explícitamente diferenciada.
+Errores genéricos (`401`, `403`, `500`) en `GET /bookings` y `PATCH /bookings/:id/cancel` ya están cubiertos por el response interceptor global (`SpecHttp.md` sección 3.2) — no se redefinen en este documento.
+
+---
+
+## 7. Pendientes de confirmar
+
+- **Duración exacta del debounce (ms) en `eventName`:** no documentada en Context.md.
+- **Si cambiar un filtro reinicia `page` a `1`:** no documentado en Context.md.
+- **Ubicación de `total`/`totalPages` en el slice `bookings`:** ya señalado en `SpecState.md` sección 5.4; el slice fijado en 8.4 no los incluye pese a que la paginación los necesita.
+- **Textos exactos de error para `409 INVALID_TRANSITION` y `404 BOOKING_NOT_FOUND` al cancelar:** no documentados (ya señalado también en `SpecState.md` y `SpecSeatMap.md`).
+- **Comportamiento exacto de los date pickers (`dateFrom`/`dateTo`):** no está documentado si el filtro se dispara al seleccionar cada fecha individualmente o solo cuando ambas están completas.

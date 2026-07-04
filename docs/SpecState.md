@@ -1,304 +1,252 @@
-# SpecState.md — Especificación de gestión de estado (Store) de TicketFlow
+# SpecState — Gestión de Estado de TicketFlow
 
-> Basado en `Context.md` (PRD TicketFlow v1.0.0), secciones 6.1 (Authentication State), 6.2 (Purchase Flow State), 6.3 (Booking State Machine) y 5.5 (My Bookings — optimistic update).
-> Complementa `SpecAuth.md` (flujo de login/logout) y `SpecPurchase.md` (FSM del stepper), reutilizando sus definiciones sin duplicarlas.
-> Documento agnóstico de framework — aplica igual a React, Angular o Vue (sección 3.3 del PRD). Todo el código se expresa en JS plano.
+> **Fuente única de los slices:** Context.md 8.4. Esta sección es, según Context.md 8, "el plano final, no un punto de partida" — este documento traduce esos cuatro slices, con estos nombres y estos campos, a un modelo de gestión de estado. No se inventa una estructura propia ni se le cambia el nombre a ningún slice ni campo.
 >
-> ⚠️ **Nota de fidelidad al contexto:** Context.md **no define una arquitectura de store** (no menciona Redux, Zustand, Pinia, NgRx, Context API ni ninguna librería/patrón específico). Los "slices" y los límites global/local descritos aquí son una **propuesta de organización** para satisfacer los comportamientos que el PRD sí exige explícitamente (secciones 6.1, 6.2, 6.3, 5.5). Se marca claramente, sección por sección, qué proviene literalmente del PRD y qué es decisión de arquitectura.
+> **Fuente del contrato de datos:** todo código de error y payload citado aquí proviene literalmente de `ticketflow-api.postman_collection.json` (ver Context.md 3.2.1).
+>
+> Este documento es agnóstico de framework y de librería de gestión de estado — no asume Redux, NgRx, Pinia, Zustand ni ningún otro paquete concreto. Se usa vocabulario genérico ya presente en Context.md: **slice**, **acción**, **estado**, **transición**.
 
 ---
 
-## 1. Principio de diseño: Separation of Concerns aplicado al estado
+## 1. Los cuatro slices — referencia (Context.md 8.4)
 
-El estado de la aplicación se divide en función de **quién lo necesita y por cuánto tiempo**, no de qué pantalla lo dibuja primero:
-
-| Capa | Responsabilidad única | No debe hacer |
+| Slice | Campos principales | Lo consume |
 |---|---|---|
-| **Slices del store (estado global)** | Datos que sobreviven a la pantalla que los originó y/o son consultados por más de un componente no relacionado entre sí (sidebar, guards, stepper completo, tabla de bookings) | No debe contener estado efímero de un solo control de UI |
-| **Estado local (por componente/feature)** | Datos que solo importan mientras un control específico está montado (foco de un input, apertura de un modal, hover de un popover) | No debe filtrarse a otras pantallas ni sobrevivir a un desmontaje |
-| **FSM por slice** | Reglas de transición válidas de cada dominio (auth, purchase, bookings) | No conoce cómo se persiste el dato ni cómo se pinta |
-| **Revalidation** | Mantener consistencia entre el store y el backend tras una mutación | No decide reglas de negocio, solo dispara refetch/ajuste post-mutación |
+| `auth` | `user`, `isAuthenticated` | Home (sidebar), Route Guards |
+| `purchase` | `selectedEvent`, `contactDetails`, `selectedSeat`, `paymentResult` | Purchase Flow — los 5 pasos |
+| `seatMap` | `zones`, `seats`, `selectedSeatId` | Paso 3 — selección de asiento |
+| `bookings` | `filters`, `page`, `limit`, `items` | My Bookings |
 
 ---
 
-## 2. Límites entre estado global y estado local
+## 2. Slice `auth`
 
-### 2.1 Estado global (vive en el store, fuera del ciclo de vida de un componente)
+**Campos:** `user`, `isAuthenticated`.
 
-| Dato | Slice | Por qué es global | Fuente en Context.md |
-|---|---|---|---|
-| Token de sesión | `authSlice` | Lo necesitan: interceptor de request, route guard, sidebar, cualquier pantalla protegida | 7.1, 9, 5.3 |
-| Perfil del usuario (`GET /users/me`) | `authSlice` | Se muestra en sidebar y pre-rellena Step 2 del stepper — dos consumidores no relacionados | 5.3, 5.4 Step 2 |
-| Paso actual del stepper + selección acumulada (evento, detalles, asiento, pago) | `purchaseSlice` | Debe sobrevivir la navegación entre los 5 pasos (componentes distintos) | 6.2, 5.4 |
-| Lista de bookings + filtros + paginación | `bookingsSlice` | Los filtros se serializan en la URL ("la URL es la fuente de verdad", PRD 5.5) y la tabla los consume junto con la paginación | 5.5 |
-| Caché en memoria de eventos (`GET /events`) | `purchaseSlice` (o módulo adyacente) | Reutilizado entre Step 1 y "Buy another" — ya documentado como propuesta en `SpecPurchase.md` sección 4 | ⚠️ Propuesta (no en PRD) |
+**Lo consume:** el sidebar de Home (Context.md 5.3) y los Route Guards (Context.md 8.5).
 
-### 2.2 Estado local (vive y muere con el componente)
+### 2.1 FSM
 
-| Dato | Por qué es local |
-|---|---|
-| Texto en progreso de un `<input>` antes de submit (ej. mientras el usuario escribe el email en Login) | Solo le importa al formulario de Login mientras está montado; una vez enviado, pasa a `authSlice` como resultado, no como borrador |
-| Toggle mostrar/ocultar password (PRD 5.2) | Puramente visual, un solo componente |
-| Apertura/cierre del modal de confirmación de cancelación (PRD 5.5: *"confirmation modal"*) | Solo la fila de la tabla que lo abrió lo necesita |
-| Contenido del popover de asiento (hover/click) | Efímero, descartable al mover el mouse — no aporta valor fuera del mapa de asientos (ver `SpecSeatMap.md`) |
-| Spinner de botón de pago mientras se espera `POST /payment/process` | Es una bandera de UI de un único botón, no un dato de negocio reutilizable |
-
-### 2.3 Regla general (Separation of Concerns)
-> Si el dato debe sobrevivir a un cambio de ruta/paso o lo consume más de un componente sin relación jerárquica directa → **global (slice)**.
-> Si el dato desaparece sin pérdida de información relevante al desmontar el componente → **local**.
-
-Esta regla es una convención de arquitectura, no un requisito literal de Context.md — se propone porque el PRD sí exige comportamientos que dependen de esta persistencia (ej. datos del stepper sobreviviendo a la navegación 1↔2↔3↔4, PRD 6.2).
-
----
-
-## 3. Slices del store
-
-### 3.1 `authSlice`
-
-```js
-// store/authSlice.js
-const initialState = {
-  status: 'unauthenticated', // 'unauthenticated' | 'authenticated'
-  token: null,                // espejo de tokenStorage — ver SpecAuth.md
-  user: null,                 // { name, email, ... } desde GET /users/me
-};
-```
-
-- **Responsabilidad:** reflejar el estado de sesión y los datos de perfil.
-- **No** implementa la persistencia en `localStorage` directamente — delega a `tokenStorage` (definido en `SpecAuth.md`, sección 3), evitando duplicar esa responsabilidad (Separation of Concerns).
-- **Consumidores documentados en el PRD:** sidebar (5.3), route guard (5.3), Step 2 del stepper (5.4).
-
-### 3.2 `purchaseSlice`
-
-```js
-// store/purchaseSlice.js
-const initialState = {
-  step: 'step-1',              // FSM — ver SpecPurchase.md sección 1
-  selectedEventId: null,       // Step 1
-  details: null,               // Step 2 — { firstName, lastName, email, phone }
-  selectedSeatId: null,        // Step 3
-  payment: null,               // Step 4 — método + estado de intento
-  idempotencyKey: null,        // ver SpecPurchase.md sección 5
-  lastBooking: null,           // resultado de POST /bookings, consumido en Step 5
-};
-```
-
-- **Responsabilidad:** todo el estado que debe sobrevivir la navegación entre los 5 pasos del stepper.
-- La FSM de transición entre pasos **no vive en este slice** — vive en `purchaseFsm` (`SpecPurchase.md`, sección 1.3), que es un módulo puro sin estado. El slice solo almacena el resultado (`step`) de aplicar esa FSM.
-- **Se resetea completo** al ejecutar `BUY_ANOTHER` (`step-5 → step-1`), incluida la Idempotency Key (`SpecPurchase.md`, sección 5.2).
-
-### 3.3 `bookingsSlice`
-
-```js
-// store/bookingsSlice.js
-const initialState = {
-  items: [],                   // resultado de GET /bookings
-  filters: {
-    eventName: '',
-    status: null,               // 'confirmed' | 'pending' | 'cancelled'
-    dateFrom: null,
-    dateTo: null,
-  },
-  pagination: { page: 1, limit: 10 }, // default limit: 10 — PRD 5.5
-  loading: false,
-};
-```
-
-- **Responsabilidad:** la lista de reservas del usuario, sus filtros y su paginación.
-- **Regla literal del PRD (5.5):** *"Filters are serialized as URL query params — the URL is the source of truth."* Esto implica que `bookingsSlice.filters` y `bookingsSlice.pagination` deben derivarse de la URL, no al revés — el slice es una **proyección** del estado de la URL, no la fuente primaria.
-
-```js
-// store/bookingsSlice.js (derivación desde la URL)
-export function deriveFiltersFromUrl(searchParams) {
-  return {
-    eventName: searchParams.get('eventName') ?? '',
-    status: searchParams.get('status'),
-    dateFrom: searchParams.get('dateFrom'),
-    dateTo: searchParams.get('dateTo'),
-  };
-}
-```
-
-### 3.4 Independencia entre slices
-Los tres slices **no se leen entre sí directamente**. Por ejemplo, cuando el stepper completa una compra (`purchaseSlice.lastBooking`), no empuja el nuevo booking dentro de `bookingsSlice.items` — la tabla de bookings vuelve a pedir `GET /bookings` cuando se visita `/bookings` (PRD 5.5 no describe una sincronización directa entre el resultado de compra y la tabla; solo indica que Step 5 tiene un botón "View my tickets" que **navega** a `/bookings`, PRD 5.4 Step 5). Esto evita acoplar un slice a la forma interna de otro.
-
----
-
-## 4. FSM por slice
-
-### 4.1 `authSlice` — FSM (PRD 6.1, literal — ya definida en `SpecAuth.md` sección 7)
-
-```
-[unauthenticated]
-      ↓ POST /auth/login (success)
-[authenticated]
-      ↓ POST /auth/logout | 401 global (SpecAuth.md sección 6)
-[unauthenticated]
-```
-
-```js
-export const authFsm = {
-  initial: 'unauthenticated',
-  states: {
-    unauthenticated: { on: { LOGIN_SUCCESS: 'authenticated' } },
-    authenticated: { on: { LOGOUT: 'unauthenticated', SESSION_EXPIRED_401: 'unauthenticated' } },
-  },
-};
-```
-
-### 4.2 `purchaseSlice` — FSM (PRD 6.2, literal — ya definida en `SpecPurchase.md` sección 1)
-
-Se reutiliza tal cual `purchaseFsm` de `SpecPurchase.md` — no se redefine aquí para evitar dos fuentes de verdad sobre las mismas transiciones. `purchaseSlice.step` es simplemente el estado actual de esa FSM.
-
-### 4.3 `bookingsSlice` — FSM por booking individual (PRD 6.3, literal)
-
-```
-[confirmed] ──→ [cancelled]  (terminal — no reversible)
-[pending]   ──→ [cancelled]  (terminal — no reversible)
-[cancelled] ──→ ✗ (no puede transicionar — devuelve 409)
-```
-
-```js
-// store/bookingFsm.js
-export function bookingTransition(currentStatus, event) {
-  if (currentStatus === 'cancelled') {
-    return currentStatus; // terminal — cualquier intento debe fallar con 409 (PRD 6.3)
-  }
-  if ((currentStatus === 'confirmed' || currentStatus === 'pending') && event === 'CANCEL') {
-    return 'cancelled';
-  }
-  return currentStatus;
-}
-```
-
-> Nota: esta FSM aplica a **un booking individual dentro de `bookingsSlice.items`**, no al slice completo — el slice como contenedor no tiene estados propios más allá de `loading`/`idle`, que es una bandera de carga, no una FSM de negocio.
-
----
-
-## 5. Revalidation tras cancelación
-
-**Regla literal del PRD (5.5, Cancel behavior):**
-> "On success → update row status in table (optimistic update)."
-
-> ⚠️ **Nota de fidelidad al contexto:** el PRD documenta explícitamente un **optimistic update** (actualizar la fila localmente sin esperar confirmación adicional), **no** una estrategia de revalidación/refetch en background. Lo que sigue en esta sección combina lo que el PRD sí pide (optimistic update) con una **propuesta de revalidación complementaria**, solicitada en este encargo, para cubrir un caso que el optimistic update por sí solo no resuelve: paginación y conteos totales pueden quedar desincronizados si, por ejemplo, un filtro de `status=confirmed` deja de incluir la fila recién cancelada.
-
-### 5.1 Paso 1 — Optimistic update (literal del PRD)
-```js
-// store/bookingsSlice.js
-export function applyOptimisticCancel(state, bookingId) {
-  return {
-    ...state,
-    items: state.items.map((booking) =>
-      booking.id === bookingId
-        ? { ...booking, status: bookingTransition(booking.status, 'CANCEL') }
-        : booking
-    ),
-  };
-}
-```
-- Ocurre **inmediatamente** tras la confirmación del modal (PRD 5.5), antes de esperar cualquier respuesta adicional del servidor más allá de `PATCH /bookings/:id/cancel`.
-
-### 5.2 Paso 2 — Revalidación propuesta (no literal del PRD)
-- **Disparador:** éxito de `PATCH /bookings/:id/cancel`.
-- **Acción:** si el filtro activo (`bookingsSlice.filters.status`) es distinto de `null`/`'todos'` y **excluye** `'cancelled'`, revalidar la página actual con `GET /bookings?...` para que la fila desaparezca de la vista filtrada de forma consistente con lo que el backend reportaría, en lugar de dejarla visible con status `cancelled` dentro de un filtro que la excluye.
-- **Si el filtro es `null` o incluye `'cancelled'`:** no se requiere revalidación — el optimistic update ya es suficiente y evita una llamada de red innecesaria.
-
-```js
-// store/bookingsRevalidation.js
-export async function revalidateAfterCancel(httpClient, state) {
-  const filterExcludesCancelled =
-    state.filters.status && state.filters.status !== 'cancelled';
-
-  if (!filterExcludesCancelled) {
-    return null; // el optimistic update ya es suficiente
-  }
-
-  const response = await httpClient.get('/bookings', {
-    params: { ...state.filters, ...state.pagination },
-  });
-
-  return response.data; // reemplaza items + metadatos de paginación
-}
-```
-
-### 5.3 Manejo del caso `409` (booking ya cancelado)
-Según la FSM de la sección 4.3, si el usuario intenta cancelar un booking que el backend ya considera `cancelled` (ej. doble clic, pestaña duplicada), la API devuelve `409` (PRD 6.3). En ese caso:
-- **No** se aplica el optimistic update (evitar mostrar un estado que el backend rechazó).
-- Se revierte cualquier cambio optimista ya aplicado y se fuerza una revalidación completa de la fila afectada, para reflejar el estado real del backend.
-
-```js
-export function handleCancelConflict(state, bookingId) {
-  // Revertir optimistic update si se había aplicado antes de recibir el 409
-  return revalidateSingleBooking(state, bookingId);
-}
-```
-
----
-
-## 6. Diagrama Mermaid — Slices del store
+Basada en la state machine de autenticación (Context.md 6.1). A nivel de slice, se expresa como el campo booleano `isAuthenticated`:
 
 ```mermaid
-graph TD
-    subgraph Global["Estado global (store)"]
-        AuthSlice["authSlice<br/>status, token, user"]
-        PurchaseSlice["purchaseSlice<br/>step, selectedEventId, details,<br/>selectedSeatId, payment, idempotencyKey"]
-        BookingsSlice["bookingsSlice<br/>items, filters, pagination"]
+stateDiagram-v2
+    [*] --> no_autenticado
+    no_autenticado --> autenticado: POST /auth/login (200)\nmutación: user + isAuthenticated=true
+    autenticado --> no_autenticado: POST /auth/logout (200)\nmutación: user=null + isAuthenticated=false
+    autenticado --> no_autenticado: 401 en cualquier otro endpoint\n(vía response interceptor, 8.3)\nmutación: user=null + isAuthenticated=false
+```
+
+### 2.2 Notas
+
+- El error `INVALID_CREDENTIALS` (401 de `POST /auth/login`) **no muta este slice**: la autenticación nunca llegó a completarse, por lo que `auth` permanece en `no_autenticado`. Ese error se maneja localmente en el componente de login (ver `SpecAuth.md`), no en este slice.
+- La transición `autenticado → no_autenticado` disparada por un `401` global es un efecto del response interceptor (Context.md 8.3), no una acción propia de este slice — el slice solo recibe la mutación resultante.
+
+---
+
+## 3. Slice `purchase`
+
+**Campos:** `selectedEvent`, `contactDetails`, `selectedSeat`, `paymentResult`.
+
+**Lo consume:** los 5 pasos del Purchase Flow (Context.md 5.4).
+
+### 3.1 FSM
+
+Basada en la state machine del Purchase Flow (Context.md 6.2): los pasos pueden navegarse hacia atrás (1→2→3→4), pero no desde el paso 5.
+
+```mermaid
+stateDiagram-v2
+    [*] --> paso1_seleccionar_evento
+    paso1_seleccionar_evento --> paso2_tus_datos: evento seleccionado\nmutación: selectedEvent
+    paso2_tus_datos --> paso1_seleccionar_evento: volver
+    paso2_tus_datos --> paso3_seleccionar_asiento: datos confirmados\nmutación: contactDetails
+    paso3_seleccionar_asiento --> paso2_tus_datos: volver
+    paso3_seleccionar_asiento --> paso4_payment: asiento seleccionado\nmutación: selectedSeat
+    paso4_payment --> paso3_seleccionar_asiento: volver
+    paso4_payment --> paso5_confirmation: pago aprobado (90%)\nmutación: paymentResult
+    paso4_payment --> paso4_payment: pago rechazado (10%, PAYMENT_DECLINED)\nestado de error, sin mutación de avance
+    paso5_confirmation --> paso1_seleccionar_evento: "Buy another"\nreinicio del slice completo
+    paso5_confirmation --> [*]: "View my tickets" (sale del stepper)
+```
+
+### 3.2 Manejo de errores dentro del slice
+
+| Código | Status | Endpoint | Efecto en el slice |
+|---|---|---|---|
+| `PAYMENT_DECLINED` | 402 | `POST /payment/process` | Permanece en Paso 4, estado de error; `paymentResult` no se muta hasta un pago aprobado (Context.md 5.4 Paso 4) |
+| `SEAT_UNAVAILABLE` | 409 | `POST /bookings` | Ocurre si el asiento fue tomado entre la selección y la creación del booking |
+
+> **Sobre `SEAT_UNAVAILABLE`:** Context.md 11 excluye explícitamente de alcance el "Bloqueo de asientos en tiempo real (race conditions)". El código de error existe en el contrato del backend, pero Context.md no documenta qué debe mostrar la UI del Paso 4 en este caso específico (¿volver al Paso 3? ¿mostrar un mensaje y permitir reintentar?). Se señala como **pendiente de confirmar** — no se inventa un comportamiento.
+
+### 3.3 Reinicio del slice
+
+Context.md 5.4 Paso 5 especifica: **"Buy another → reiniciar stepper al Paso 1"**. Esto implica reiniciar los cuatro campos del slice `purchase` a su estado inicial. Context.md no detalla explícitamente si este reinicio también limpia el slice `seatMap` (sección 4) — dado que `seatMap` depende del evento seleccionado, es razonable esperar que se vuelva a poblar al llegar de nuevo al Paso 3, pero el mecanismo exacto (limpiar de inmediato vs. sobrescribir en el siguiente `GET /events/:id/seats`) **no está documentado** y se señala como pendiente.
+
+---
+
+## 4. Slice `seatMap`
+
+**Campos:** `zones`, `seats`, `selectedSeatId`.
+
+**Lo consume:** Paso 3 del Purchase Flow (Context.md 5.4).
+
+### 4.1 Naturaleza del estado
+
+A diferencia de `auth`, `purchase` y `bookings`, Context.md **no define una state machine formal** para este slice. Lo que sí está documentado son dos tipos de estado distintos que conviven en él:
+
+1. **Estado de servidor (`zones`, `seats`):** viene tal cual de `GET /events/:id/seats` y no se muta localmente. Cada asiento trae su propio `status`: `available | occupied` (Context.md 5.4 Paso 3, confirmado en el Postman collection).
+2. **Estado de selección local (`selectedSeatId`):** puramente del cliente, no se sincroniza con el servidor hasta que se crea el booking.
+
+```mermaid
+stateDiagram-v2
+    state "seats[] (servidor)" as servidor {
+        available --> occupied: solo vía POST /bookings\nde otro usuario o de este mismo\n(no hay mutación local)
+    }
+    state "selectedSeatId (cliente)" as cliente {
+        [*] --> ninguno
+        ninguno --> asiento_X: click en asiento available\nmutación: selectedSeatId = seatId
+        asiento_X --> ninguno: click de nuevo sobre el mismo asiento\n(deselección)\nmutación: selectedSeatId = null
+        asiento_X --> asiento_Y: click en otro asiento available\nmutación: selectedSeatId = seatId
+    }
+```
+
+### 4.2 Notas
+
+- Un asiento con `status: occupied` no es clickable (Context.md 5.4, tabla de estados del asiento) — no puede convertirse en `selectedSeatId`.
+- El botón **Next** del Paso 3 permanece deshabilitado mientras `selectedSeatId` sea nulo (Context.md 5.4).
+- No existe en Context.md ninguna lógica de revalidación o bloqueo en tiempo real para este slice — está explícitamente fuera de alcance (Context.md 11). Si el asiento seleccionado localmente pasa a `occupied` en el servidor por otro usuario, el único punto donde eso se manifiesta es el `409 SEAT_UNAVAILABLE` al intentar `POST /bookings` (sección 3.2) — no hay una sincronización proactiva del `seatMap` mientras el usuario navega el Paso 3.
+
+---
+
+## 5. Slice `bookings`
+
+**Campos:** `filters`, `page`, `limit`, `items`.
+
+**Lo consume:** My Bookings (Context.md 5.5).
+
+### 5.1 FSM — estado de cada booking
+
+Basada en la Booking State Machine (Context.md 6.3), aplicada a cada elemento de `items`:
+
+```mermaid
+stateDiagram-v2
+    [*] --> confirmed
+    [*] --> pending
+    confirmed --> cancelled: PATCH /bookings/:id/cancel (200)\nterminal, no reversible
+    pending --> cancelled: PATCH /bookings/:id/cancel (200)\nterminal, no reversible
+    cancelled --> cancelled: PATCH /bookings/:id/cancel de nuevo\n409 INVALID_TRANSITION\n(no hay transición real)
+```
+
+El botón de cancelar solo es visible/habilitado si el `status` es `confirmed` o `pending` (Context.md 5.5) — es decir, la UI ya previene la mayoría de los intentos de transición inválida, pero el backend es la fuente de verdad final (ver sección 5.3).
+
+### 5.2 Filtros como query params — la URL es la fuente de verdad
+
+Context.md 5.5 es explícito: **"Los filtros se serializan como URL query params — la URL es la source of truth"**. Esto significa que los campos `filters`, `page` y `limit` del slice deben mantenerse sincronizados con los query params de la URL (`eventName`, `status`, `dateFrom`, `dateTo`, `page`, `limit` — nombres confirmados en el Postman collection). Cualquier cambio en la URL debe reflejarse en el slice, y viceversa. El mecanismo concreto de esa sincronización (listener de ruta, efecto reactivo, etc.) depende del framework y no se define en este documento agnóstico.
+
+Al cambiar cualquier filtro → se dispara `GET /bookings?status=x&eventName=y&page=1&limit=10` y `items` se reemplaza con `response.data.data`.
+
+### 5.3 Revalidación tras `INVALID_TRANSITION`
+
+Este es el caso central de manejo de errores del slice `bookings`, y el motivo por el que **no basta con una actualización optimista simple**.
+
+**Contexto del problema:**
+- Context.md 5.5 documenta la cancelación como: *"En éxito → actualizar el status de la fila en la tabla (optimistic update)"*.
+- El Postman collection confirma que la cancelación **no es idempotente**: cancelar dos veces el mismo booking devuelve `409 INVALID_TRANSITION`, no `200`.
+- Esto significa que si el estado local de `items` está desactualizado respecto al backend (por ejemplo, el booking ya fue cancelado en otra pestaña, o el usuario alcanzó a hacer doble click antes de que el botón se deshabilitara), el intento de cancelación fallará con `409` aunque la UI mostrara el botón como disponible.
+
+**Estrategia de revalidación:**
+
+1. El usuario confirma la cancelación en el modal (Context.md 5.5) → se llama a `PATCH /bookings/:id/cancel`.
+2. **En éxito (`200`):**
+   ```json
+   { "id": "TF-001", "status": "cancelled", "cancelledAt": "2026-07-04T16:00:00.000Z" }
+   ```
+   Se actualiza únicamente el ítem correspondiente dentro de `items` con el nuevo `status` y `cancelledAt` — sin necesidad de re-fetch completo (esta es la "optimistic update" que documenta Context.md 5.5, aplicada tras la confirmación del servidor, no antes).
+3. **En error `409 INVALID_TRANSITION`:**
+   ```json
+   { "error": "INVALID_TRANSITION", "message": "This booking cannot be cancelled in its current state" }
+   ```
+   Esto indica que el estado local de ese ítem en `items` estaba desincronizado del backend. La acción correcta es **revalidar**, no reintentar la misma mutación:
+   - Se descarta cualquier actualización local que se hubiera aplicado de forma anticipada sobre ese ítem.
+   - Se vuelve a ejecutar `GET /bookings` con los `filters`, `page` y `limit` **actuales** del slice (los mismos ya sincronizados con la URL, sección 5.2), para traer el estado real y autoritativo de la página visible.
+   - `items` se reemplaza por completo con la respuesta revalidada — no se intenta "adivinar" el nuevo estado del booking en cuestión.
+4. **En error `404 BOOKING_NOT_FOUND`:** mismo principio de revalidación que en el punto 3 — el booking referenciado ya no existe o no pertenece al usuario, así que la única fuente confiable es un nuevo `GET /bookings`.
+
+> Context.md no especifica el texto exacto del mensaje de error que debe mostrarse al usuario ante un `409 INVALID_TRANSITION` o un `404 BOOKING_NOT_FOUND` al cancelar (a diferencia del mensaje de login, que sí está documentado literalmente). Se señala como **pendiente de confirmar**.
+
+### 5.4 Paginación — campo no cubierto por el slice fijado en 8.4
+
+El Postman collection confirma que `GET /bookings` devuelve, además de `data`, un objeto `pagination: { page, limit, total, totalPages }`. La barra de paginación de My Bookings (Context.md 5.5) necesita `total` y/o `totalPages` para renderizar los números de página. Sin embargo, el slice `bookings` fijado en Context.md 8.4 solo declara `filters`, `page`, `limit`, `items` — **no incluye `total` ni `totalPages`**.
+
+Esto es una omisión real entre el contrato de datos y el plano de estado, no una ambigüedad de interpretación. Se señala como **pendiente de confirmar** en lugar de añadir campos no autorizados al slice: quien implemente este Spec debe decidir (o consultar) dónde vive ese dato — no es responsabilidad de este documento inventarlo.
+
+---
+
+## 6. Diagrama Mermaid — Relación entre slices y consumidores
+
+```mermaid
+flowchart LR
+    subgraph Slices de Estado
+        AUTH["auth
+        user, isAuthenticated"]
+        PURCHASE["purchase
+        selectedEvent, contactDetails,
+        selectedSeat, paymentResult"]
+        SEATMAP["seatMap
+        zones, seats, selectedSeatId"]
+        BOOKINGS["bookings
+        filters, page, limit, items"]
     end
 
-    subgraph Modules["Módulos de dominio (sin estado propio)"]
-        AuthFsm["authFsm"]
-        PurchaseFsm["purchaseFsm (SpecPurchase.md)"]
-        BookingFsm["bookingFsm (por item)"]
-        TokenStorage["tokenStorage (localStorage — SpecAuth.md)"]
-        Revalidation["bookingsRevalidation"]
+    subgraph Pantallas / Consumidores
+        HOME["Home — sidebar (5.3)"]
+        GUARDS["Route Guards (8.5)"]
+        P1["Purchase Paso 1
+        Seleccionar Evento"]
+        P2["Purchase Paso 2
+        Tus Datos"]
+        P3["Purchase Paso 3
+        Seleccionar Asiento"]
+        P4["Purchase Paso 4
+        Payment"]
+        P5["Purchase Paso 5
+        Confirmation"]
+        MYBOOKINGS["My Bookings (5.5)"]
     end
 
-    subgraph Consumers["Consumidores (PRD)"]
-        Sidebar["Sidebar (/home)<br/>PRD 5.3"]
-        RouteGuard["routeGuard<br/>SpecLayout.md"]
-        Step1["Step 1 - Select Event"]
-        Step2["Step 2 - Your Details"]
-        Step3["Step 3 - Select Seat"]
-        Step4["Step 4 - Payment"]
-        Step5["Step 5 - Confirmation"]
-        BookingsTable["Tabla de Bookings<br/>PRD 5.5"]
-    end
+    AUTH --> HOME
+    AUTH --> GUARDS
 
-    AuthSlice --> AuthFsm
-    AuthSlice --> TokenStorage
-    PurchaseSlice --> PurchaseFsm
-    BookingsSlice --> BookingFsm
-    BookingsSlice --> Revalidation
+    PURCHASE --> P1
+    PURCHASE --> P2
+    PURCHASE --> P3
+    PURCHASE --> P4
+    PURCHASE --> P5
 
-    AuthSlice --> Sidebar
-    AuthSlice --> RouteGuard
-    AuthSlice --> Step2
+    SEATMAP --> P3
 
-    PurchaseSlice --> Step1
-    PurchaseSlice --> Step2
-    PurchaseSlice --> Step3
-    PurchaseSlice --> Step4
-    PurchaseSlice --> Step5
+    BOOKINGS --> MYBOOKINGS
 
-    BookingsSlice --> BookingsTable
-
-    RouteGuard -.->|"protege"| Step1
-    RouteGuard -.->|"protege"| BookingsTable
+    P3 -.selectedSeat.-> PURCHASE
+    P4 -.paymentResult.-> PURCHASE
 ```
 
 ---
 
-## 7. Resumen de trazabilidad con Context.md
+## 7. Resumen de FSMs por slice
 
-| Sección de este documento | Fuente en Context.md |
-|---|---|
-| FSM de `authSlice` | 6.1 (literal) |
-| FSM de `purchaseSlice` | 6.2 (literal, reutilizada de `SpecPurchase.md`) |
-| FSM de `bookingsSlice` (por item) | 6.3 (literal) |
-| Filtros de bookings derivados de la URL | 5.5 ("the URL is the source of truth") |
-| Optimistic update tras cancelación | 5.5 (literal) |
-| Revalidación tras cancelación (más allá del optimistic update) | ⚠️ Propuesta — solicitada en este encargo, no descrita como tal en el PRD |
-| División global/local del estado | ⚠️ Propuesta de arquitectura — el PRD no define una capa de store; se infiere de qué datos deben sobrevivir a qué navegaciones (6.2, 5.3, 5.5) |
-| Independencia entre slices | ⚠️ Propuesta de arquitectura (Separation of Concerns), no descrita en el PRD |
+| Slice | ¿Tiene FSM formal en Context.md? | Fuente |
+|---|---|---|
+| `auth` | Sí — 2 estados (`no_autenticado` / `autenticado`) | Context.md 6.1 |
+| `purchase` | Sí — 5 pasos con retroceso permitido (1↔4), sin retroceso desde el paso 5 | Context.md 6.2 |
+| `seatMap` | No — solo estado de servidor por asiento (`available`/`occupied`) + selección local, sin transición definida a nivel de slice | Context.md 5.4 (tabla de estados del asiento) |
+| `bookings` | Sí — por ítem (`confirmed`/`pending` → `cancelled`, terminal) | Context.md 6.3 |
 
-> ⚠️ **Aclaración general de fidelidad:** a diferencia de `SpecAuth.md`, `SpecHttp.md`, `SpecLayout.md` y `SpecPurchase.md` — donde la mayoría del contenido es trazable línea a línea al PRD — este documento describe una **arquitectura de estado que Context.md no define explícitamente**. Las FSMs de auth, purchase y bookings sí son literales del PRD; la organización en "slices", los límites global/local y la estrategia de revalidación son decisiones de diseño razonables para cumplir esos comportamientos, no requisitos documentados. Se recomienda validar esta propuesta con el equipo antes de fijarla como arquitectura definitiva.
+---
+
+## 8. Pendientes de confirmar
+
+- **`SEAT_UNAVAILABLE` en el Paso 4:** no está documentado el comportamiento de UI cuando `POST /bookings` devuelve `409` tras un pago ya aprobado (sección 3.2).
+- **Reinicio de `seatMap` al reiniciar el stepper ("Buy another"):** no está documentado si se limpia de inmediato o se sobrescribe en el siguiente fetch (sección 3.3).
+- **Mensajes de error de cancelación:** no está documentado el texto exacto para `409 INVALID_TRANSITION` ni `404 BOOKING_NOT_FOUND` en My Bookings (sección 5.3).
+- **Ubicación de `total`/`totalPages`:** el slice `bookings` fijado en Context.md 8.4 no incluye estos campos, aunque la paginación de My Bookings los necesita (sección 5.4).
