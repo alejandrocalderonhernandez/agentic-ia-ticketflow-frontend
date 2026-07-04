@@ -1,6 +1,8 @@
 # TicketFlow — Documento de Requerimientos del Producto
 
-> Versión: 1.0.0 | Estado: Aprobado para desarrollo
+> Versión: 1.2.0 | Estado: Aprobado para desarrollo
+> Changelog v1.1.0: se agrega sección 3.2.1 (Contrato de API — Fuente de Verdad) para eliminar ambigüedad de shapes de datos entre Specs generados de forma independiente.
+> Changelog v1.2.0: se actualiza 3.2.1 — el Postman collection se confirma como **única** fuente de contrato de datos para este proyecto frontend (no se usa el OpenAPI del backend ni se consulta `/api-docs` en vivo). Se agregan códigos de error de negocio y aclaración sobre el patrón de idempotencia real del pago, ambos verificados directamente en el Postman collection.
 
 ---
 
@@ -89,6 +91,46 @@ docker run -p 3000:3000 debuggerbyte/ticketflow-api:latest
 | `POST` | `/bookings` | Protected | Crear una reservación después de un pago exitoso |
 | `GET` | `/bookings` | Protected | Listar reservaciones del usuario con filtros y paginación |
 | `PATCH` | `/bookings/:id/cancel` | Protected | Cancelar una reservación |
+
+> Esta tabla describe **qué existe y para qué sirve**. No describe el shape exacto de cada payload — ver 3.2.1.
+
+### 3.2.1 Contrato de API — Fuente de Verdad
+
+> **Esta sección existe para eliminar una causa concreta de alucinaciones detectada en el curso:** al generar Specs de arquitectura de forma independiente (uno por archivo, en sesiones separadas), el modelo no tenía dónde consultar el shape exacto de un request o response — y lo inventaba por inferencia razonable (ej. asumir `response.data.token` en el login sin que ningún documento lo confirmara).
+
+**Fuente única — Postman collection**
+
+- El contrato de datos **exacto** de cada uno de los endpoints del backend — nombres de campos, request bodies, códigos de estado, códigos de error de negocio — vive **únicamente** en la Postman collection:
+
+  ```
+  docs/ticketflow-api.postman_collection.json
+  ```
+
+- Este archivo se entrega **junto con este PRD** como parte del contexto cargado en el proyecto Claude que genera los Specs de arquitectura — no es un archivo externo que haya que ir a buscar.
+- El backend también publica un OpenAPI spec (`http://localhost:3000/api-docs`), pero **deliberadamente no se usa como fuente para este curso**: consultarlo implicaría hacer una llamada HTTP en tiempo de generación de cada Spec, lo cual es más lento y consume tokens innecesarios en un proyecto que es puramente frontend. El Postman collection, al vivir como archivo estático en la raíz del proyecto, cubre la misma necesidad sin esa dependencia.
+- Este PRD (`Context.md`) describe **comportamiento, intención de producto y reglas de negocio**. El Postman collection describe **el contrato de datos**. Son complementarios, no intercambiables.
+- **Regla de prioridad ante conflicto o ambigüedad:** el Postman collection tiene siempre prioridad sobre cualquier inferencia hecha a partir de este documento.
+- **Regla para quien genere un Spec o un ticket a partir de este PRD:** si necesitas describir un payload, una respuesta, un campo o un código de error, y ese detalle no está explícito en el Postman collection, **no lo inventes** — señálalo como pendiente de confirmar en vez de presentarlo como un hecho documentado.
+- El Postman collection debe consultarse directamente (no citarse de memoria) antes de escribir cualquier Spec que involucre llamadas HTTP — en particular `SpecHttp.md`, `SpecAuth.md`, `SpecPurchase.md`, `SpecSeatMap.md` y `SpecBookings.md`.
+
+**Códigos de error de negocio confirmados**
+
+El Postman collection valida, contra el backend real, los siguientes códigos de error específicos — no genéricos por status HTTP. Cualquier Spec que diseñe manejo de errores debe usar estos códigos, no inventar otros:
+
+| Código | Status HTTP | Contexto |
+|---|---|---|
+| `INVALID_CREDENTIALS` | 401 | Login con email o password incorrectos |
+| `UNAUTHORIZED` | 401 | Request protegido sin token |
+| `EVENT_NOT_FOUND` | 404 | Evento inexistente al pedir sus asientos |
+| `SEAT_UNAVAILABLE` | 409 | Intento de reservar un asiento ya ocupado |
+| `BOOKING_NOT_FOUND` | 404 | Cancelación de un booking inexistente |
+| `INVALID_TRANSITION` | 409 | Cancelación de un booking ya cancelado |
+
+> Estos códigos de negocio son distintos del manejo genérico por status HTTP descrito en la sección 7.1 (401/403/500). El interceptor global de la sección 7.1 sigue aplicando para el status HTTP; el código de negocio específico (`error` en el body) debe manejarse en el componente correspondiente cuando aporte un mensaje más preciso que el genérico.
+
+**Patrón de idempotencia del pago**
+
+El Postman collection confirma que `POST /payment/process` **no** recibe ningún header o campo de idempotency key — solo `{ method, simulated }`. El mecanismo real de idempotencia de este proyecto es distinto: el `transactionId` que devuelve `POST /payment/process` se reenvía como parte del body de `POST /bookings` (`payment.transactionId`). Esa reutilización del `transactionId` — no un header nuevo — es la implementación del concepto "Idempotency Key" en este curso (ver `context-02-methodology.md`, mapeo de conceptos a TF-007). Cualquier Spec que mencione Idempotency Key debe describir este mecanismo, no inventar un header adicional.
 
 ### 3.3 Frontend Stack
 El curso es **framework-agnostic**. Los estudiantes eligen su framework preferido:
@@ -515,6 +557,8 @@ timeout: 10000ms
 headers:
   Content-Type: application/json
 ```
+
+> Los payloads exactos de cada request/response mencionados en esta sección deben confirmarse contra `docs/ticketflow-api.postman_collection.json` (ver 3.2.1) — esta sección describe la arquitectura del cliente HTTP, no el contrato de datos.
 
 ---
 
