@@ -2,12 +2,9 @@ import axios from 'axios'
 import type { AxiosError, InternalAxiosRequestConfig } from 'axios'
 import { env } from '../config/env'
 import { showToastPlaceholder } from '../shared/components/toastPlaceholder'
+import { clearToken, getToken } from './tokenStorage'
 
-/**
- * Clave usada para persistir el token de autenticación en localStorage.
- * Ver CLAUDE.md — Stack: "Token storage: localStorage".
- */
-export const AUTH_TOKEN_STORAGE_KEY = 'ticketflow_auth_token'
+export { AUTH_TOKEN_STORAGE_KEY } from './tokenStorage'
 
 /**
  * Instancia única y centralizada de Axios (SpecProject.md §1).
@@ -23,12 +20,13 @@ export const httpClient = axios.create({
 
 /**
  * Request interceptor — adjunta el Bearer token (si existe) a cada
- * request saliente, leyéndolo desde localStorage (Context.md §7.1).
+ * request saliente, leyéndolo desde el módulo de Token Storage
+ * (SpecHttp.md §3.1).
  */
 function attachAuthToken(
   config: InternalAxiosRequestConfig,
 ): InternalAxiosRequestConfig {
-  const token = localStorage.getItem(AUTH_TOKEN_STORAGE_KEY)
+  const token = getToken()
 
   if (token) {
     config.headers.set('Authorization', `Bearer ${token}`)
@@ -40,18 +38,24 @@ function attachAuthToken(
 httpClient.interceptors.request.use(attachAuthToken)
 
 /**
- * Response interceptor — manejo global de errores (Context.md §7.1/§7.3):
- * - 401: limpia el token y redirige a /login.
+ * Response interceptor — manejo global de errores (SpecHttp.md §3.2):
+ * - 401: limpia el token y redirige a /login, EXCEPTO si la request que
+ *   falló es `POST /auth/login` — ese 401 es INVALID_CREDENTIALS, un
+ *   error de negocio que se propaga tal cual, sin clearToken ni redirect.
  * - 403: notifica al usuario que no tiene permiso (toast placeholder).
  * - 500: notifica un error inesperado (toast placeholder).
  * - 402 (pago) y el resto de los códigos se propagan para manejo local
  *   en el componente/hook que hizo la llamada (ej. PaymentForm).
  */
 function handleResponseError(error: AxiosError): Promise<never> {
-  const status = error.response?.status
+  const { response, config } = error
+  const status = response?.status
 
-  if (status === 401) {
-    localStorage.removeItem(AUTH_TOKEN_STORAGE_KEY)
+  const isLoginRequest =
+    config?.method === 'post' && config?.url === '/auth/login'
+
+  if (status === 401 && !isLoginRequest) {
+    clearToken()
     if (typeof window !== 'undefined') {
       window.location.href = '/login'
     }

@@ -50,6 +50,33 @@ function buildAxiosErrorWithStatus(status: number | undefined): AxiosError {
   } as AxiosError
 }
 
+/**
+ * Construye un AxiosError con `config.method`/`config.url` explícitos, para
+ * poder simular tanto la request de login (excepción del interceptor) como
+ * cualquier otra request protegida que sí debe disparar el manejo global de 401.
+ */
+function buildAxiosErrorForRequest(
+  status: number,
+  method: string,
+  url: string,
+  data: unknown = null,
+): AxiosError {
+  return {
+    isAxiosError: true,
+    name: 'AxiosError',
+    message: `Request failed with status code ${status}`,
+    config: { method, url } as InternalAxiosRequestConfig,
+    toJSON: () => ({}),
+    response: {
+      status,
+      statusText: 'Error',
+      data,
+      headers: {},
+      config: {} as never,
+    },
+  } as AxiosError
+}
+
 describe('httpClient — instancia de Axios', () => {
   it('debería crear la instancia usando baseURL y timeout provenientes de config/env', () => {
     // Given/When: la instancia httpClient ya fue creada al importar el módulo
@@ -210,6 +237,52 @@ describe('handleResponseError (interceptor de response)', () => {
     // Then: no se dispara ningún side-effect de status conocido
     expect(toastSpy).not.toHaveBeenCalled()
     expect(window.location.href).toBe('http://localhost:5173/home')
+  })
+
+  it('debería propagar el 401 de POST /auth/login tal cual (INVALID_CREDENTIALS), sin limpiar el token ni redirigir', async () => {
+    // Given: un token existente y un 401 originado específicamente en POST /auth/login
+    localStorage.setItem(AUTH_TOKEN_STORAGE_KEY, 'token-valido')
+    const error = buildAxiosErrorForRequest(401, 'post', '/auth/login', {
+      error: 'INVALID_CREDENTIALS',
+      message: 'Invalid email or password',
+    })
+
+    // When: el interceptor de response maneja el error
+    const rejection = expect(responseErrorInterceptor(error)).rejects.toBe(error)
+    await rejection
+
+    // Then: el error de negocio se propaga sin efectos secundarios de sesión
+    expect(localStorage.getItem(AUTH_TOKEN_STORAGE_KEY)).toBe('token-valido')
+    expect(window.location.href).toBe('http://localhost:5173/home')
+  })
+
+  it('debería limpiar el token y redirigir cuando el 401 ocurre en una request protegida distinta de POST /auth/login', async () => {
+    // Given: un token existente y un 401 en una request protegida (ej. GET /users/me)
+    localStorage.setItem(AUTH_TOKEN_STORAGE_KEY, 'token-expirado')
+    const error = buildAxiosErrorForRequest(401, 'get', '/users/me', {
+      error: 'UNAUTHORIZED',
+      message: 'Invalid or missing token',
+    })
+
+    // When: el interceptor de response maneja el error
+    await expect(responseErrorInterceptor(error)).rejects.toBe(error)
+
+    // Then: se limpia el token y se redirige a /login, como cualquier otro 401 no exceptuado
+    expect(localStorage.getItem(AUTH_TOKEN_STORAGE_KEY)).toBeNull()
+    expect(window.location.href).toBe('/login')
+  })
+
+  it('debería limpiar el token y redirigir cuando el 401 ocurre en GET /auth/login (la excepción solo aplica al método POST)', async () => {
+    // Given: un token existente y un 401 en /auth/login pero con método GET, no POST
+    localStorage.setItem(AUTH_TOKEN_STORAGE_KEY, 'token-expirado')
+    const error = buildAxiosErrorForRequest(401, 'get', '/auth/login')
+
+    // When: el interceptor de response maneja el error
+    await expect(responseErrorInterceptor(error)).rejects.toBe(error)
+
+    // Then: al no ser exactamente POST /auth/login, se aplica el manejo global de 401
+    expect(localStorage.getItem(AUTH_TOKEN_STORAGE_KEY)).toBeNull()
+    expect(window.location.href).toBe('/login')
   })
 })
 

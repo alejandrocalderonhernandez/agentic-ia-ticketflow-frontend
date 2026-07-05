@@ -1,7 +1,22 @@
 /**
  * Endpoint de usuario: /users/me.
  *
- * Placeholder creado en TF-1 (configuración base). La implementación de
- * las llamadas reales se realiza en el ticket de la feature correspondiente.
+ * Contrato exacto según SpecHttp.md §5.4.
  */
-export {}
+import { httpClient } from '../httpClient'
+
+export interface CurrentUser {
+  id: string
+  name: string
+  lastname: string
+  email: string
+  phone: string
+}
+
+/**
+ * `GET /users/me` — Protegido (Bearer token vía interceptor).
+ */
+export async function getCurrentUser(): Promise<CurrentUser> {
+  const response = await httpClient.get<CurrentUser>('/users/me')
+  return response.data
+}
