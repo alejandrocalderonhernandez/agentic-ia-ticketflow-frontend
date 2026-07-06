@@ -1,0 +1,45 @@
+/**
+ * Estilos del stepper del Purchase Flow (Pasos 1-2, TF-5).
+ */
+.purchase-stepper {
+  padding: 24px;
+  max-width: 960px;
+  margin: 0 auto;
+}
+
+.purchase-stepper-step-hidden {
+  display: none;
+}
+
+.purchase-step-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.purchase-next-button,
+.purchase-back-button {
+  border-radius: var(--radius-input);
+  padding: 10px 20px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.purchase-next-button {
+  background-color: var(--color-frost-4);
+  border: none;
+  color: var(--color-snow-3);
+}
+
+.purchase-next-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.purchase-back-button {
+  background: none;
+  border: var(--border-subtle);
+  color: var(--color-snow-2);
+}

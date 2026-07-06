@@ -1,0 +1,70 @@
+/**
+ * Estilos del Paso 1 — Seleccionar Evento (SpecPurchase.md §1, §4).
+ */
+.event-selector-status {
+  color: var(--color-snow-2);
+}
+
+.event-selector-error {
+  color: var(--color-aurora-red);
+}
+
+.event-selector-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 16px;
+}
+
+.event-card {
+  display: flex;
+  flex-direction: column;
+  background-color: var(--color-bg-medium);
+  border: 2px solid var(--color-bg-lighter);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+}
+
+.event-card:hover {
+  border-color: var(--color-frost-3);
+}
+
+.event-card-selected {
+  border-color: var(--color-frost-2);
+  box-shadow: 0 0 0 1px var(--color-frost-2);
+}
+
+.event-card-image {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  display: block;
+}
+
+.event-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px 16px;
+}
+
+.event-card-name {
+  margin: 0;
+  color: var(--color-snow-3);
+}
+
+.event-card-detail {
+  margin: 0;
+  color: var(--color-snow-1);
+  font-size: 0.85rem;
+}
+
+.event-card-price {
+  margin: 4px 0 0;
+  color: var(--color-frost-2);
+  font-weight: 600;
+}

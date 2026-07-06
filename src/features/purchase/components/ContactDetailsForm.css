@@ -1,0 +1,50 @@
+/**
+ * Estilos del Paso 2 — Tus Datos (SpecPurchase.md §1, §3).
+ */
+.contact-details-hint {
+  color: var(--color-snow-1);
+  margin-top: -8px;
+  margin-bottom: 16px;
+}
+
+.contact-details-form form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 420px;
+}
+
+.contact-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.contact-field label {
+  font-size: 0.875rem;
+  color: var(--color-snow-2);
+}
+
+.contact-field input {
+  background-color: var(--color-bg-dark);
+  border: var(--border-subtle);
+  border-radius: var(--radius-input);
+  color: var(--color-snow-1);
+  padding: 10px 12px;
+  font-size: 1rem;
+}
+
+.contact-field input:focus {
+  outline: 2px solid var(--color-frost-3);
+  outline-offset: 1px;
+}
+
+.contact-field-error {
+  color: var(--color-aurora-red);
+  font-size: 0.8rem;
+}
+
+.contact-details-success {
+  color: var(--color-aurora-green);
+  font-size: 0.875rem;
+}

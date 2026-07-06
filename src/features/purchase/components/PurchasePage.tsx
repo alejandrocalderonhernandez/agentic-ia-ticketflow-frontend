@@ -1,13 +1,21 @@
 /**
  * Pantalla de Purchase Flow (/buy).
  *
- * Placeholder creado en TF-1 (configuración base). El stepper de 5 pasos
- * (EventSelector, ContactDetailsForm, SeatMap, PaymentForm,
- * ConfirmationSummary) se implementa en el ticket de la feature purchase
- * (Context.md §5.4).
+ * TF-5 implementa únicamente los Pasos 1-2 del stepper (Seleccionar
+ * Evento, Tus Datos — SpecPurchase.md §1). Los Pasos 3-5 (asiento, pago,
+ * confirmación) son de otros tickets. `PurchaseProvider` se monta aquí,
+ * feature-scoped al stepper, en vez de en `src/app/App.tsx` (solo lo
+ * consumen los pasos de este flujo).
  */
+import { PurchaseProvider } from '../providers/PurchaseProvider'
+import PurchaseStepper from './PurchaseStepper'
+
 function PurchasePage() {
-  return <h1>Buy tickets</h1>
+  return (
+    <PurchaseProvider>
+      <PurchaseStepper />
+    </PurchaseProvider>
+  )
 }
 
 export default PurchasePage
