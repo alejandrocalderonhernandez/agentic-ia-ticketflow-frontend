@@ -1,7 +1,15 @@
 /**
  * Schema Zod de autenticación (login).
  *
- * Placeholder creado en TF-1 (configuración base). Los campos se
- * definirán en el ticket de la feature auth, según Context.md §5.2.
+ * Validación local previa al submit (SpecAuth.md §1): email y password
+ * son obligatorios. No valida formato de email ni reglas adicionales —
+ * el Spec solo exige la obligatoriedad de ambos campos.
  */
-export {}
+import { z } from 'zod'
+
+export const loginSchema = z.object({
+  email: z.string().min(1, 'El correo es obligatorio'),
+  password: z.string().min(1, 'La contraseña es obligatoria'),
+})
+
+export type LoginFormValues = z.infer<typeof loginSchema>

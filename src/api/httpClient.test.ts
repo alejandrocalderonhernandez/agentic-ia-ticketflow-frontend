@@ -94,7 +94,7 @@ describe('httpClient — instancia de Axios', () => {
 
   it('debería exportar AUTH_TOKEN_STORAGE_KEY con el valor esperado para localStorage', () => {
     // Given/When/Then: la key exportada coincide con la usada por los interceptores
-    expect(AUTH_TOKEN_STORAGE_KEY).toBe('ticketflow_auth_token')
+    expect(AUTH_TOKEN_STORAGE_KEY).toBe('ticketflow_token')
   })
 })
 

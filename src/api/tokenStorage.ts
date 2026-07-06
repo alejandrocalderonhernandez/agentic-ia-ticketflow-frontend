@@ -15,7 +15,7 @@
  * Única fuente de verdad para este string — no debe duplicarse en otros
  * archivos (ej. httpClient.ts la reexporta/importa desde aquí).
  */
-export const AUTH_TOKEN_STORAGE_KEY = 'ticketflow_auth_token'
+export const AUTH_TOKEN_STORAGE_KEY = 'ticketflow_token'
 
 /**
  * Persiste el token de autenticación en localStorage.
