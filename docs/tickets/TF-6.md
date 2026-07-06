@@ -1,25 +1,24 @@
-# TF-8 — Tabla de reservas
+# TF-6 — Selección de asiento
 
-**Tipo:** Historia
-**Prioridad:** Media
+**Tipo:** Historia  
+**Prioridad:** Media  
 **Épica:** TicketFlow Frontend
 
 ## Descripción
 
-Como usuario, quiero ver todas mis reservas, filtrarlas y cancelarlas cuando lo necesite, para tener control total sobre mis boletos.
+Como usuario, quiero ver el mapa del recinto del evento que elegí y seleccionar mi asiento, para asegurarme de comprar el lugar que quiero.
 
 ## Criterios de aceptación
 
-- [ ] Veo todas mis reservas con su información principal: evento, fecha, asiento, total y estado
-- [ ] Puedo filtrar mis reservas por evento, estado y rango de fechas
-- [ ] Si tengo muchas reservas, puedo navegar por páginas en vez de ver todo en una sola lista
-- [ ] Si todavía no tengo ninguna reserva, veo un mensaje indicándolo junto con un botón para comprar mi primer boleto
-- [ ] Solo puedo cancelar reservas que estén confirmadas o pendientes
-- [ ] Cuando cancelo una reserva, veo el cambio reflejado de inmediato
+- [ ] El mapa que veo corresponde al recinto real del evento elegido.
+- [ ] Puedo distinguir a simple vista qué asientos están disponibles, ocupados o ya seleccionados por mí.
+- [ ] Puedo cambiar de opinión y elegir otro asiento antes de continuar.
+- [ ] No puedo avanzar sin haber elegido un asiento.
 
 ## Definición de terminado
 
-- [ ] Todos los criterios de aceptación se cumplen
-- [ ] No hay errores visibles en la consola del navegador durante el flujo normal de uso
-- [ ] El código fue revisado y aprobado por el equipo antes de integrarse
-- [ ] Verificado manualmente en el entorno de desarrollo
+- [ ] Todos los criterios de aceptación se cumplen.
+- [ ] Los escenarios de prueba listados están cubiertos por pruebas automatizadas y pasan.
+- [ ] No hay errores visibles en la consola del navegador durante el flujo normal de uso.
+- [ ] El código fue revisado y aprobado por el equipo antes de integrarse.
+- [ ] Verificado manualmente contra el entorno de backend de pruebas.
