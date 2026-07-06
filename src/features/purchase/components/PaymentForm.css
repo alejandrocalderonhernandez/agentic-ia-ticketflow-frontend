@@ -1,0 +1,178 @@
+/**
+ * Estilos del Paso 4 — Payment (SpecPurchase.md §1, §3, §6; Context.md §5.4).
+ *
+ * Layout de dos columnas en desktop (formulario de pago + resumen de
+ * orden), una sola columna en mobile (Context.md §5.4, breakpoint
+ * `< 768px` — Context.md §3.4).
+ */
+.payment-form-layout {
+  display: flex;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+
+.payment-form-column {
+  flex: 1 1 360px;
+  min-width: 280px;
+}
+
+.payment-form-column form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 420px;
+}
+
+.payment-method-selector {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.payment-method-option {
+  flex: 1;
+  padding: 10px 16px;
+  border-radius: var(--radius-input);
+  border: var(--border-subtle);
+  background: none;
+  color: var(--color-snow-2);
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.payment-method-option-active {
+  border-color: var(--color-frost-3);
+  color: var(--color-snow-3);
+  background-color: var(--color-bg-light);
+}
+
+.payment-method-option:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.payment-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.payment-field-row {
+  display: flex;
+  gap: 16px;
+}
+
+.payment-field-row .payment-field {
+  flex: 1;
+}
+
+.payment-field label {
+  font-size: 0.875rem;
+  color: var(--color-snow-2);
+}
+
+.payment-field input {
+  background-color: var(--color-bg-dark);
+  border: var(--border-subtle);
+  border-radius: var(--radius-input);
+  color: var(--color-snow-1);
+  padding: 10px 12px;
+  font-size: 1rem;
+}
+
+.payment-field input:focus {
+  outline: 2px solid var(--color-frost-3);
+  outline-offset: 1px;
+}
+
+.payment-field-error {
+  color: var(--color-aurora-red);
+  font-size: 0.8rem;
+}
+
+.payment-paypal {
+  max-width: 420px;
+}
+
+.payment-paypal-hint {
+  color: var(--color-snow-2);
+  margin-bottom: 16px;
+}
+
+.payment-error-message {
+  color: var(--color-aurora-red);
+  font-size: 0.9rem;
+}
+
+.payment-pay-button {
+  min-width: 120px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.payment-spinner {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid var(--color-snow-3);
+  border-top-color: transparent;
+  animation: payment-spinner-spin 0.7s linear infinite;
+  display: inline-block;
+}
+
+@keyframes payment-spinner-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.payment-order-summary {
+  flex: 1 1 280px;
+  min-width: 240px;
+  max-width: 340px;
+  height: fit-content;
+  padding: 16px 20px;
+  background-color: var(--color-bg-medium);
+  border-radius: var(--radius-card);
+  border: var(--border-subtle);
+}
+
+.payment-order-summary h3 {
+  margin-top: 0;
+  color: var(--color-snow-3);
+}
+
+.payment-order-summary-line {
+  margin: 0 0 8px;
+  color: var(--color-snow-2);
+  font-size: 0.9rem;
+}
+
+.payment-order-summary-event {
+  color: var(--color-snow-3);
+  font-weight: 600;
+  font-size: 1rem;
+}
+
+.payment-order-summary-totals {
+  margin-top: 16px;
+  border-top: var(--border-subtle);
+  padding-top: 12px;
+}
+
+.payment-order-summary-row {
+  display: flex;
+  justify-content: space-between;
+  color: var(--color-snow-2);
+  font-size: 0.9rem;
+  margin-bottom: 8px;
+}
+
+.payment-order-summary-total {
+  color: var(--color-snow-3);
+  font-weight: 700;
+  font-size: 1rem;
+  margin-bottom: 0;
+}

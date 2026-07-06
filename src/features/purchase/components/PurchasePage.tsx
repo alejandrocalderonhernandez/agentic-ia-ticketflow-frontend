@@ -2,9 +2,9 @@
  * Pantalla de Purchase Flow (/buy).
  *
  * TF-5 implementa los Pasos 1-2 del stepper (Seleccionar Evento, Tus
- * Datos — SpecPurchase.md §1) y TF-6 agrega el Paso 3 (Seleccionar
- * Asiento — SpecSeatMap.md). Los Pasos 4-5 (pago, confirmación) son de
- * otros tickets. `PurchaseProvider` se monta aquí, feature-scoped al
+ * Datos — SpecPurchase.md §1), TF-6 agrega el Paso 3 (Seleccionar
+ * Asiento — SpecSeatMap.md) y TF-7 completa los Pasos 4-5 (Payment,
+ * Confirmation). `PurchaseProvider` se monta aquí, feature-scoped al
  * stepper, en vez de en `src/app/App.tsx` (solo lo consumen los pasos de
  * este flujo).
  */

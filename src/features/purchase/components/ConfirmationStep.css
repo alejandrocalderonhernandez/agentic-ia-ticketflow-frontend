@@ -1,0 +1,75 @@
+/**
+ * Estilos del Paso 5 — Confirmation (SpecPurchase.md §1, §6.3; Context.md
+ * §5.4).
+ */
+.confirmation-step {
+  max-width: 480px;
+  margin: 40px auto 0;
+  text-align: center;
+}
+
+.confirmation-icon {
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background-color: var(--color-aurora-green);
+  color: var(--color-bg-dark);
+  font-size: 2rem;
+  font-weight: 700;
+}
+
+.confirmation-heading {
+  color: var(--color-snow-3);
+  margin-bottom: 8px;
+}
+
+.confirmation-booking-id code {
+  background-color: var(--color-bg-medium);
+  border: var(--border-subtle);
+  border-radius: var(--radius-input);
+  padding: 4px 10px;
+  color: var(--color-frost-2);
+  font-size: 0.95rem;
+}
+
+.confirmation-email-message {
+  color: var(--color-snow-2);
+  margin-bottom: 24px;
+}
+
+.confirmation-summary {
+  text-align: left;
+  padding: 16px 20px;
+  background-color: var(--color-bg-medium);
+  border: var(--border-subtle);
+  border-radius: var(--radius-card);
+  margin-bottom: 24px;
+}
+
+.confirmation-summary-line {
+  margin: 0 0 8px;
+  color: var(--color-snow-2);
+  font-size: 0.9rem;
+}
+
+.confirmation-summary-event {
+  color: var(--color-snow-3);
+  font-weight: 600;
+  font-size: 1rem;
+}
+
+.confirmation-summary-total {
+  color: var(--color-snow-3);
+  font-weight: 700;
+  margin-bottom: 0;
+}
+
+.confirmation-actions {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}

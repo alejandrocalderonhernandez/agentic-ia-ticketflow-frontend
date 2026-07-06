@@ -12,12 +12,21 @@
  * `selectedSeat` (mutación de salida del Paso 3, mutado desde
  * `useSeatMap.ts` en cada cambio de la selección local del slice
  * `seatMap`, no al presionar Next — mismo criterio que `selectedEvent`).
- * `paymentResult` (Pasos 4-5) sigue fuera de alcance y no se agrega aquí.
+ *
+ * Campo agregado en TF-7 (SpecPurchase.md §1, §6.3, Pasos 4-5 de la FSM):
+ * `paymentResult` — mutación de salida del Paso 4, poblada tal cual con la
+ * respuesta de `POST /bookings` (`Booking`, `bookingsApi.ts`) desde
+ * `usePaymentForm.ts`. Es la única fuente de datos del Paso 5
+ * (`ConfirmationStep`), sin fetch adicional (SpecPurchase.md §1). También
+ * se agrega `resetPurchase()`, que reinicia los 4 campos del slice a su
+ * estado inicial (null) — invocado por `useConfirmationStep.ts` al
+ * presionar "Buy another" (SpecPurchase.md §1, §5.4 Paso 5).
  */
 import { createContext, useContext, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { Event } from '../../../api/endpoints/eventsApi'
 import type { ContactDetails } from '../../../schemas/user.schema'
+import type { Booking } from '../../../api/endpoints/bookingsApi'
 
 /**
  * Forma del asiento seleccionado, tal como la necesitará el resumen de
@@ -38,18 +47,25 @@ export interface PurchaseContextValue {
   selectedEvent: Event | null
   contactDetails: ContactDetails | null
   selectedSeat: SelectedSeat | null
+  paymentResult: Booking | null
   setSelectedEvent: (event: Event | null) => void
   setContactDetails: (contactDetails: ContactDetails | null) => void
   setSelectedSeat: (selectedSeat: SelectedSeat | null) => void
+  setPaymentResult: (paymentResult: Booking | null) => void
+  /** Reinicia los 4 campos del slice a su estado inicial (TF-7, "Buy another"). */
+  resetPurchase: () => void
 }
 
 const defaultPurchaseContextValue: PurchaseContextValue = {
   selectedEvent: null,
   contactDetails: null,
   selectedSeat: null,
+  paymentResult: null,
   setSelectedEvent: () => {},
   setContactDetails: () => {},
   setSelectedSeat: () => {},
+  setPaymentResult: () => {},
+  resetPurchase: () => {},
 }
 
 const PurchaseContext = createContext<PurchaseContextValue>(
@@ -61,8 +77,8 @@ interface PurchaseProviderProps {
 }
 
 /**
- * Provee el slice `purchase` al stepper del Purchase Flow (Pasos 1-3 en
- * este ticket).
+ * Provee el slice `purchase` al stepper del Purchase Flow (Pasos 1-5,
+ * completo desde TF-7).
  */
 export function PurchaseProvider({ children }: PurchaseProviderProps) {
   const [selectedEvent, setSelectedEvent] = useState<Event | null>(null)
@@ -70,17 +86,32 @@ export function PurchaseProvider({ children }: PurchaseProviderProps) {
     null,
   )
   const [selectedSeat, setSelectedSeat] = useState<SelectedSeat | null>(null)
+  const [paymentResult, setPaymentResult] = useState<Booking | null>(null)
+
+  /**
+   * "Buy another" (SpecPurchase.md §1, §5.4 Paso 5): reinicia los 4 campos
+   * del slice `purchase` a su estado inicial (null).
+   */
+  function resetPurchase() {
+    setSelectedEvent(null)
+    setContactDetails(null)
+    setSelectedSeat(null)
+    setPaymentResult(null)
+  }
 
   const value = useMemo<PurchaseContextValue>(
     () => ({
       selectedEvent,
       contactDetails,
       selectedSeat,
+      paymentResult,
       setSelectedEvent,
       setContactDetails,
       setSelectedSeat,
+      setPaymentResult,
+      resetPurchase,
     }),
-    [selectedEvent, contactDetails, selectedSeat],
+    [selectedEvent, contactDetails, selectedSeat, paymentResult],
   )
 
   return (

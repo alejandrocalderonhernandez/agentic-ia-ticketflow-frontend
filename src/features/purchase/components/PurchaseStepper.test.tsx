@@ -1,17 +1,22 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { Mock } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import PurchaseStepper from './PurchaseStepper'
 import { PurchaseProvider } from '../providers/PurchaseProvider'
 import { getEvents, getEventSeats } from '../../../api/endpoints/eventsApi'
 import { useAuth } from '../../../app/providers/AuthProvider'
 import { getCurrentUser } from '../../../api/endpoints/usersApi'
+import { processPayment } from '../../../api/endpoints/paymentApi'
+import { createBooking } from '../../../api/endpoints/bookingsApi'
 import type {
   Event,
   EventSeatsResponse,
   GetEventsResponse,
 } from '../../../api/endpoints/eventsApi'
 import type { CurrentUser } from '../../../api/endpoints/usersApi'
+import type { ProcessPaymentResponse } from '../../../api/endpoints/paymentApi'
+import type { Booking } from '../../../api/endpoints/bookingsApi'
 
 /**
  * PurchaseStepper sí tiene lógica propia (la guarda de transición
@@ -39,6 +44,14 @@ vi.mock('../../../api/endpoints/usersApi', () => ({
 
 vi.mock('../../../app/providers/AuthProvider', () => ({
   useAuth: vi.fn(),
+}))
+
+vi.mock('../../../api/endpoints/paymentApi', () => ({
+  processPayment: vi.fn(),
+}))
+
+vi.mock('../../../api/endpoints/bookingsApi', () => ({
+  createBooking: vi.fn(),
 }))
 
 const mockEvent: Event = {
@@ -70,20 +83,50 @@ const mockEventSeatsResponse: EventSeatsResponse = {
   ],
 }
 
+const mockPaymentResponse: ProcessPaymentResponse = {
+  transactionId: 'txn-583921',
+  status: 'approved',
+  message: 'Payment approved',
+  processedAt: '2026-07-04 15:31:00',
+}
+
+const mockBooking: Booking = {
+  id: 'TF-583921',
+  status: 'confirmed',
+  total: 158,
+  currency: 'USD',
+  contactEmail: mockUser.email,
+  paymentMethod: 'card',
+  transactionId: 'txn-583921',
+  createdAt: '2026-07-04 15:31:00',
+  cancelledAt: null,
+  eventId: mockEvent.id,
+  eventName: mockEvent.name,
+  eventDate: mockEvent.date,
+  eventTime: mockEvent.time,
+  location: mockEvent.location,
+  seatId: 'sea-001',
+  row: 1,
+  col: 1,
+  zone: 'VIP',
+}
+
 function renderStepper() {
   return render(
-    <PurchaseProvider>
-      <PurchaseStepper />
-    </PurchaseProvider>,
+    <MemoryRouter>
+      <PurchaseProvider>
+        <PurchaseStepper />
+      </PurchaseProvider>
+    </MemoryRouter>,
   )
 }
 
-/** Retorna [contenedor del Paso 1, Paso 2, Paso 3] con sus clases CSS de paso. */
+/** Retorna [contenedor del Paso 1, Paso 2, Paso 3, Paso 4, Paso 5] con sus clases CSS de paso. */
 function getStepContainers(container: HTMLElement) {
-  const [step1, step2, step3] = Array.from(
+  const [step1, step2, step3, step4, step5] = Array.from(
     container.querySelectorAll('.purchase-stepper-step'),
   ) as HTMLElement[]
-  return { step1, step2, step3 }
+  return { step1, step2, step3, step4, step5 }
 }
 
 function isHidden(step: HTMLElement) {
@@ -118,6 +161,29 @@ async function advanceToStep3(container: HTMLElement) {
   })
 }
 
+/**
+ * Avanza el stepper hasta el Paso 4: continúa desde `advanceToStep3`,
+ * selecciona el único asiento disponible y confirma la selección
+ * (SpecPurchase.md §1, TF-7).
+ */
+async function advanceToStep4(container: HTMLElement) {
+  await advanceToStep3(container)
+  const { step3 } = getStepContainers(container)
+  const seat = await within(step3).findByRole('button', {
+    name: 'Fila 1, columna 1',
+  })
+  fireEvent.click(seat)
+  await waitFor(() => {
+    expect(within(step3).getByRole('button', { name: 'Next' })).toBeEnabled()
+  })
+  fireEvent.click(within(step3).getByRole('button', { name: 'Next' }))
+
+  await waitFor(() => {
+    const { step4 } = getStepContainers(container)
+    expect(isHidden(step4)).toBe(false)
+  })
+}
+
 describe('PurchaseStepper', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -131,6 +197,8 @@ describe('PurchaseStepper', () => {
     })
     ;(getCurrentUser as Mock).mockResolvedValue(mockUser)
     ;(getEventSeats as Mock).mockResolvedValue(mockEventSeatsResponse)
+    ;(processPayment as Mock).mockResolvedValue(mockPaymentResponse)
+    ;(createBooking as Mock).mockResolvedValue(mockBooking)
   })
 
   it('debería mostrar el Paso 1 (Selecciona un evento) visible y el Paso 2 oculto al montar', async () => {
@@ -292,7 +360,7 @@ describe('PurchaseStepper', () => {
     expect(within(step3).getByRole('button', { name: 'Next' })).toBeDisabled()
   })
 
-  it('debería permanecer en el Paso 3 al hacer click en Next con un asiento ya seleccionado (no hay Paso 4 en este ticket)', async () => {
+  it('debería avanzar al Paso 4 (Payment) al hacer click en Next con un asiento ya seleccionado (SpecPurchase.md §1, TF-7)', async () => {
     // Given: el usuario ya avanzó hasta el Paso 3 y seleccionó un asiento
     const { container } = renderStepper()
     await advanceToStep3(container)
@@ -308,12 +376,16 @@ describe('PurchaseStepper', () => {
     // When: se hace click en Next (confirmSeatSelection)
     fireEvent.click(within(step3).getByRole('button', { name: 'Next' }))
 
-    // Then: el stepper permanece en el Paso 3 — no existe un Paso 4 al que avanzar
+    // Then: el stepper avanza al Paso 4 (Payment) — los Pasos 1-3 quedan ocultos
+    await waitFor(() => {
+      const { step4 } = getStepContainers(container)
+      expect(isHidden(step4)).toBe(false)
+    })
     const { step1: step1After, step2: step2After, step3: step3After } =
       getStepContainers(container)
     expect(isHidden(step1After)).toBe(true)
     expect(isHidden(step2After)).toBe(true)
-    expect(isHidden(step3After)).toBe(false)
+    expect(isHidden(step3After)).toBe(true)
   })
 
   it('debería permanecer en el Paso 3 al hacer click en Next sin ningún asiento seleccionado (guarda de salida, sin Paso 4)', async () => {
@@ -352,5 +424,93 @@ describe('PurchaseStepper', () => {
       expect(isHidden(step3After)).toBe(false)
     })
     expect(getEventSeats).toHaveBeenCalledTimes(1)
+  })
+
+  it('debería volver a mostrar el Paso 3 al hacer click en Back desde el Paso 4 (SpecPurchase.md §1)', async () => {
+    // Given: el usuario ya avanzó hasta el Paso 4 (Payment)
+    const { container } = renderStepper()
+    await advanceToStep4(container)
+    const { step4 } = getStepContainers(container)
+
+    // When: se hace click en Back
+    fireEvent.click(within(step4).getByRole('button', { name: 'Back' }))
+
+    // Then: el Paso 3 vuelve a mostrarse y el Paso 4 queda oculto
+    const { step3: step3After, step4: step4After } = getStepContainers(container)
+    expect(isHidden(step3After)).toBe(false)
+    expect(isHidden(step4After)).toBe(true)
+  })
+
+  it('debería avanzar al Paso 5 (Confirmation) cuando el pago con tarjeta es aprobado y el booking se crea exitosamente (SpecPurchase.md §1, §6)', async () => {
+    // Given: el usuario ya avanzó hasta el Paso 4 (Payment)
+    const { container } = renderStepper()
+    await advanceToStep4(container)
+    const { step4 } = getStepContainers(container)
+
+    // When: se completa el formulario de tarjeta con datos válidos y se envía
+    fireEvent.change(within(step4).getByLabelText('Card number'), {
+      target: { value: '4111111111111111' },
+    })
+    fireEvent.change(within(step4).getByLabelText('Expiration date'), {
+      target: { value: '1229' },
+    })
+    fireEvent.change(within(step4).getByLabelText('CVV'), {
+      target: { value: '123' },
+    })
+    fireEvent.change(within(step4).getByLabelText('Cardholder name'), {
+      target: { value: 'Sofía Hernández' },
+    })
+    fireEvent.click(within(step4).getByRole('button', { name: 'Pay' }))
+
+    // Then: se procesa el pago, se crea el booking y el stepper avanza al Paso 5
+    await waitFor(() => {
+      expect(createBooking).toHaveBeenCalledTimes(1)
+    })
+    await waitFor(() => {
+      const { step5 } = getStepContainers(container)
+      expect(isHidden(step5)).toBe(false)
+    })
+    const { step1, step2, step3, step4: step4After } = getStepContainers(container)
+    expect(isHidden(step1)).toBe(true)
+    expect(isHidden(step2)).toBe(true)
+    expect(isHidden(step3)).toBe(true)
+    expect(isHidden(step4After)).toBe(true)
+    expect(screen.getByText('¡Reservación confirmada!')).toBeInTheDocument()
+  })
+
+  it('debería volver a mostrar el Paso 1 con el slice reiniciado al hacer click en "Buy another" desde el Paso 5 (SpecPurchase.md §1, §5.4)', async () => {
+    // Given: el usuario ya completó el pago y llegó al Paso 5
+    const { container } = renderStepper()
+    await advanceToStep4(container)
+    const { step4 } = getStepContainers(container)
+    fireEvent.change(within(step4).getByLabelText('Card number'), {
+      target: { value: '4111111111111111' },
+    })
+    fireEvent.change(within(step4).getByLabelText('Expiration date'), {
+      target: { value: '1229' },
+    })
+    fireEvent.change(within(step4).getByLabelText('CVV'), {
+      target: { value: '123' },
+    })
+    fireEvent.change(within(step4).getByLabelText('Cardholder name'), {
+      target: { value: 'Sofía Hernández' },
+    })
+    fireEvent.click(within(step4).getByRole('button', { name: 'Pay' }))
+    await waitFor(() => {
+      const { step5 } = getStepContainers(container)
+      expect(isHidden(step5)).toBe(false)
+    })
+
+    // When: se hace click en "Buy another"
+    const { step5 } = getStepContainers(container)
+    fireEvent.click(within(step5).getByRole('button', { name: 'Buy another' }))
+
+    // Then: el stepper vuelve a mostrar el Paso 1 y el evento ya no queda seleccionado (slice reiniciado)
+    const { step1: step1After, step5: step5After } = getStepContainers(container)
+    expect(isHidden(step1After)).toBe(false)
+    expect(isHidden(step5After)).toBe(true)
+    expect(
+      within(step1After).getByRole('button', { name: /Bad Liebre/i }),
+    ).toHaveAttribute('aria-pressed', 'false')
   })
 })

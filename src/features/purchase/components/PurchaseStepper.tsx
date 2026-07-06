@@ -1,10 +1,9 @@
 /**
- * Stepper del Purchase Flow — implementa los Pasos 1-3
- * (SpecPurchase.md §1, TF-5; SpecSeatMap.md, TF-6). Los Pasos 4-5 (pago,
- * confirmación) son de otros tickets y no se implementan ni se
- * referencian aquí.
+ * Stepper del Purchase Flow — implementa los 5 pasos completos
+ * (SpecPurchase.md §1, TF-5; SpecSeatMap.md, TF-6; Payment/Confirmation,
+ * TF-7).
  *
- * Los tres pasos permanecen siempre montados y se alternan vía CSS (en
+ * Los cinco pasos permanecen siempre montados y se alternan vía CSS (en
  * vez de un if/switch que desmonte al cambiar de paso) para satisfacer el
  * cache en memoria de `GET /events` del Paso 1 y de `GET /events/:id/seats`
  * del Paso 3: si el usuario avanza y vuelve, `EventSelector`/`SeatMapSelector`
@@ -15,10 +14,12 @@ import { useState } from 'react'
 import EventSelector from './EventSelector'
 import ContactDetailsForm from './ContactDetailsForm'
 import SeatMapSelector from './SeatMapSelector'
+import PaymentForm from './PaymentForm'
+import ConfirmationStep from './ConfirmationStep'
 import { usePurchase } from '../providers/PurchaseProvider'
 import './PurchaseStepper.css'
 
-type PurchaseStep = 1 | 2 | 3
+type PurchaseStep = 1 | 2 | 3 | 4 | 5
 
 function PurchaseStepper() {
   const [currentStep, setCurrentStep] = useState<PurchaseStep>(1)
@@ -53,22 +54,52 @@ function PurchaseStepper() {
     setCurrentStep(2)
   }
 
+  /** Avance a Paso 4 (SpecPurchase.md §1): Paso 3 -> Paso 4. */
+  function goToStep4FromStep3() {
+    setCurrentStep(4)
+  }
+
   /**
    * Guarda de salida del Paso 3 (SpecSeatMap.md §4.2, SpecState.md §4):
    * solo avanza si hay un asiento seleccionado. Doble guarda —el botón
    * Next de `SeatMapSelector` ya está deshabilitado sin selección—, mismo
    * patrón que la guarda del Paso 1 con `selectedEvent`.
    *
-   * No hay Paso 4 (payment) en este ticket: `selectedSeat` ya quedó
-   * mutado en el slice `purchase` desde `useSeatMap` en el momento de la
-   * selección, dejando preparado el terreno para el Paso 4 (fuera de
-   * alcance de TF-6).
+   * `selectedSeat` ya quedó mutado en el slice `purchase` desde
+   * `useSeatMap` en el momento de la selección; al confirmar, se avanza
+   * al Paso 4 (Payment, TF-7).
    */
   function confirmSeatSelection() {
     if (!selectedSeat) {
       return
     }
-    // Fuera de alcance de TF-6: no existe todavía un Paso 4 al que avanzar.
+    goToStep4FromStep3()
+  }
+
+  /** Navegación hacia atrás (SpecPurchase.md §1): Paso 4 -> Paso 3. */
+  function goToStep3FromStep4() {
+    setCurrentStep(3)
+  }
+
+  /**
+   * Avance a Paso 5 (SpecPurchase.md §1): invocado por `usePaymentForm`
+   * únicamente tras `POST /bookings` (201) exitoso — `paymentResult` ya
+   * quedó mutado en el slice antes de este callback, por lo que no hay
+   * guarda adicional que revisar aquí (mismo criterio de "mutación antes
+   * de la transición" que `selectedSeat`/`selectedEvent`).
+   */
+  function goToStep5() {
+    setCurrentStep(5)
+  }
+
+  /**
+   * "Buy another" (SpecPurchase.md §1, §5.4 Paso 5): el reinicio del
+   * slice `purchase` ya ocurrió en `useConfirmationStep` antes de invocar
+   * este callback — aquí solo se vuelve a mostrar el Paso 1. No hay
+   * navegación hacia atrás posible desde el Paso 5 salvo por este botón.
+   */
+  function goToStep1FromStep5() {
+    setCurrentStep(1)
   }
 
   return (
@@ -101,6 +132,26 @@ function PurchaseStepper() {
         }
       >
         <SeatMapSelector onBack={goToStep2FromStep3} onNext={confirmSeatSelection} />
+      </div>
+
+      <div
+        className={
+          currentStep === 4
+            ? 'purchase-stepper-step'
+            : 'purchase-stepper-step purchase-stepper-step-hidden'
+        }
+      >
+        <PaymentForm onBack={goToStep3FromStep4} onPaid={goToStep5} />
+      </div>
+
+      <div
+        className={
+          currentStep === 5
+            ? 'purchase-stepper-step'
+            : 'purchase-stepper-step purchase-stepper-step-hidden'
+        }
+      >
+        <ConfirmationStep onBuyAnother={goToStep1FromStep5} />
       </div>
     </div>
   )

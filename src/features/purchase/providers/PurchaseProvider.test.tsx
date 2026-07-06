@@ -5,6 +5,7 @@ import { PurchaseProvider, usePurchase } from './PurchaseProvider'
 import type { Event } from '../../../api/endpoints/eventsApi'
 import type { ContactDetails } from '../../../schemas/user.schema'
 import type { SelectedSeat } from './PurchaseProvider'
+import type { Booking } from '../../../api/endpoints/bookingsApi'
 
 const mockEvent: Event = {
   id: 'evt-001',
@@ -32,6 +33,27 @@ const mockSelectedSeat: SelectedSeat = {
   zoneId: 'zon-001',
   zoneName: 'VIP',
   price: 150,
+}
+
+const mockBooking: Booking = {
+  id: 'TF-583921',
+  status: 'confirmed',
+  total: 158,
+  currency: 'USD',
+  contactEmail: 'sofia.hernandez@ticketflow.com',
+  paymentMethod: 'card',
+  transactionId: 'txn-583921',
+  createdAt: '2026-07-04 15:31:00',
+  cancelledAt: null,
+  eventId: 'evt-001',
+  eventName: 'Bad Liebre',
+  eventDate: '2025-02-15',
+  eventTime: '21:00',
+  location: 'Ciudad de México, México',
+  seatId: 'sea-002',
+  row: 1,
+  col: 2,
+  zone: 'VIP',
 }
 
 function wrapper({ children }: { children: ReactNode }) {
@@ -199,6 +221,70 @@ describe('PurchaseProvider / usePurchase', () => {
     expect(result.current.contactDetails).toBeNull()
   })
 
+  it('debería exponer paymentResult null como estado inicial (SpecPurchase.md §1, §6.3, mutación de salida del Paso 4)', () => {
+    // Given/When: se monta el hook envuelto en PurchaseProvider sin ninguna acción previa
+    const { result } = renderHook(() => usePurchase(), { wrapper })
+
+    // Then: el estado inicial refleja que aún no hay resultado de pago
+    expect(result.current.paymentResult).toBeNull()
+  })
+
+  it('debería poblar paymentResult al invocar setPaymentResult con un booking (mutación de salida del Paso 4)', () => {
+    // Given: el hook montado con su estado inicial
+    const { result } = renderHook(() => usePurchase(), { wrapper })
+
+    // When: se invoca setPaymentResult con la respuesta de POST /bookings
+    act(() => {
+      result.current.setPaymentResult(mockBooking)
+    })
+
+    // Then: el slice purchase queda poblado con el booking, tal cual
+    expect(result.current.paymentResult).toEqual(mockBooking)
+  })
+
+  it('debería volver a paymentResult null al invocar setPaymentResult con null', () => {
+    // Given: un booking ya guardado en el contexto
+    const { result } = renderHook(() => usePurchase(), { wrapper })
+    act(() => {
+      result.current.setPaymentResult(mockBooking)
+    })
+    expect(result.current.paymentResult).toEqual(mockBooking)
+
+    // When: se invoca setPaymentResult(null)
+    act(() => {
+      result.current.setPaymentResult(null)
+    })
+
+    // Then: paymentResult vuelve a su estado inicial
+    expect(result.current.paymentResult).toBeNull()
+  })
+
+  it('debería reiniciar los 4 campos del slice a null al invocar resetPurchase ("Buy another", SpecPurchase.md §1, §5.4 Paso 5)', () => {
+    // Given: los 4 campos del slice ya poblados
+    const { result } = renderHook(() => usePurchase(), { wrapper })
+    act(() => {
+      result.current.setSelectedEvent(mockEvent)
+      result.current.setContactDetails(mockContactDetails)
+      result.current.setSelectedSeat(mockSelectedSeat)
+      result.current.setPaymentResult(mockBooking)
+    })
+    expect(result.current.selectedEvent).toEqual(mockEvent)
+    expect(result.current.contactDetails).toEqual(mockContactDetails)
+    expect(result.current.selectedSeat).toEqual(mockSelectedSeat)
+    expect(result.current.paymentResult).toEqual(mockBooking)
+
+    // When: se invoca resetPurchase
+    act(() => {
+      result.current.resetPurchase()
+    })
+
+    // Then: los 4 campos vuelven a su estado inicial (null)
+    expect(result.current.selectedEvent).toBeNull()
+    expect(result.current.contactDetails).toBeNull()
+    expect(result.current.selectedSeat).toBeNull()
+    expect(result.current.paymentResult).toBeNull()
+  })
+
   it('debería retornar el valor por defecto "no-op" cuando usePurchase se usa fuera de PurchaseProvider, sin lanzar error', () => {
     // Given/When: se monta el hook sin envolverlo en <PurchaseProvider>
     const { result } = renderHook(() => usePurchase())
@@ -207,6 +293,7 @@ describe('PurchaseProvider / usePurchase', () => {
     expect(result.current.selectedEvent).toBeNull()
     expect(result.current.contactDetails).toBeNull()
     expect(result.current.selectedSeat).toBeNull()
+    expect(result.current.paymentResult).toBeNull()
     expect(() => result.current.setSelectedEvent(mockEvent)).not.toThrow()
     expect(() =>
       result.current.setContactDetails(mockContactDetails),
@@ -214,5 +301,7 @@ describe('PurchaseProvider / usePurchase', () => {
     expect(() =>
       result.current.setSelectedSeat(mockSelectedSeat),
     ).not.toThrow()
+    expect(() => result.current.setPaymentResult(mockBooking)).not.toThrow()
+    expect(() => result.current.resetPurchase()).not.toThrow()
   })
 })
