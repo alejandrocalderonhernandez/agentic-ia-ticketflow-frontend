@@ -1,0 +1,161 @@
+/**
+ * Estilos del Paso 3 — Seleccionar Asiento (SpecSeatMap.md §1, §2, §3).
+ *
+ * Cubre el componente principal (`SeatMapSelector`) y sus tres
+ * subcomponentes de layout (`ArenaSeatMap`, `HalfmoonSeatMap`,
+ * `FlatSeatMap`) en un único archivo: los tres están acoplados a este
+ * paso y no se reutilizan en ningún otro lugar del Purchase Flow.
+ *
+ * Colores de estado del asiento (SpecSeatMap.md §2, base):
+ * available -> --color-aurora-green, occupied -> --color-bg-lighter,
+ * selected -> --color-aurora-orange.
+ *
+ * Decisión de producto (pedida explícitamente, ver `getSeatZoneColor` en
+ * `useSeatMap.ts`): un asiento `available` se pinta con el color de su
+ * zona (`zones[].color` — VIP/Premium/General) en vez del verde fijo, vía
+ * estilo inline que sobreescribe este `background-color`/`fill` base.
+ * `occupied` y `selected` mantienen sus colores de estado sin cambios —
+ * conservan prioridad visual sobre el color de zona.
+ */
+.seat-map-status {
+  color: var(--color-snow-2);
+}
+
+.seat-map-error {
+  color: var(--color-aurora-red);
+}
+
+.seat-map-stage {
+  display: flex;
+  justify-content: center;
+  padding: 16px;
+  background-color: var(--color-bg-medium);
+  border-radius: var(--radius-card);
+  overflow-x: auto;
+}
+
+.seat-map-stage-label {
+  fill: var(--color-snow-2);
+  font-size: 14px;
+}
+
+.seat-map-stage-label-top {
+  text-align: center;
+  color: var(--color-snow-2);
+  margin-bottom: 16px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+/* Estado del asiento — compartido por los 3 layouts. */
+.seat-map-seat {
+  fill: var(--color-aurora-green);
+  background-color: var(--color-aurora-green);
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+  padding: 0;
+}
+
+.seat-map-seat-occupied {
+  fill: var(--color-bg-lighter);
+  background-color: var(--color-bg-lighter);
+  cursor: not-allowed;
+}
+
+.seat-map-seat-selected {
+  fill: var(--color-aurora-orange);
+  background-color: var(--color-aurora-orange);
+}
+
+/* Arena (SVG). */
+.seat-map-arena {
+  width: 100%;
+  max-width: 440px;
+  height: auto;
+}
+
+/* Halfmoon. */
+.seat-map-halfmoon {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+}
+
+.seat-map-halfmoon-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.seat-map-halfmoon .seat-map-seat {
+  width: 22px;
+  height: 22px;
+}
+
+/* Flat. */
+.seat-map-flat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+}
+
+.seat-map-flat-grid {
+  display: grid;
+  grid-template-columns: repeat(10, 22px);
+  gap: 8px;
+}
+
+.seat-map-flat .seat-map-seat {
+  width: 22px;
+  height: 22px;
+}
+
+/* Popover del asiento (SpecSeatMap.md §3). */
+.seat-map-popover {
+  min-height: 76px;
+  margin-top: 16px;
+  padding: 12px 16px;
+  background-color: var(--color-bg-medium);
+  border: var(--border-subtle);
+  border-radius: var(--radius-card);
+}
+
+.seat-map-popover-line {
+  margin: 0;
+  color: var(--color-snow-2);
+  font-size: 0.9rem;
+}
+
+/* Leyenda de zonas (SpecSeatMap.md §3). */
+.seat-map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.seat-map-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-snow-1);
+  font-size: 0.9rem;
+}
+
+.seat-map-legend-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.seat-map-legend-name {
+  font-weight: 600;
+  color: var(--color-snow-3);
+}

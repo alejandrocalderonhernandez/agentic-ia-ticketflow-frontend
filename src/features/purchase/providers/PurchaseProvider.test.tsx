@@ -4,6 +4,7 @@ import { renderHook, act } from '@testing-library/react'
 import { PurchaseProvider, usePurchase } from './PurchaseProvider'
 import type { Event } from '../../../api/endpoints/eventsApi'
 import type { ContactDetails } from '../../../schemas/user.schema'
+import type { SelectedSeat } from './PurchaseProvider'
 
 const mockEvent: Event = {
   id: 'evt-001',
@@ -24,6 +25,15 @@ const mockContactDetails: ContactDetails = {
   phone: '+525511223344',
 }
 
+const mockSelectedSeat: SelectedSeat = {
+  seatId: 'sea-001',
+  row: 1,
+  col: 1,
+  zoneId: 'zon-001',
+  zoneName: 'VIP',
+  price: 150,
+}
+
 function wrapper({ children }: { children: ReactNode }) {
   return <PurchaseProvider>{children}</PurchaseProvider>
 }
@@ -36,6 +46,14 @@ describe('PurchaseProvider / usePurchase', () => {
     // Then: el estado inicial refleja que aún no hay evento ni datos de contacto
     expect(result.current.selectedEvent).toBeNull()
     expect(result.current.contactDetails).toBeNull()
+  })
+
+  it('debería exponer selectedSeat null como estado inicial (SpecSeatMap.md §4, mutación de salida del Paso 3)', () => {
+    // Given/When: se monta el hook envuelto en PurchaseProvider sin ninguna acción previa
+    const { result } = renderHook(() => usePurchase(), { wrapper })
+
+    // Then: el estado inicial refleja que aún no hay asiento seleccionado
+    expect(result.current.selectedSeat).toBeNull()
   })
 
   it('debería poblar selectedEvent al invocar setSelectedEvent con un evento (mutación de salida del Paso 1)', () => {
@@ -112,6 +130,75 @@ describe('PurchaseProvider / usePurchase', () => {
     expect(result.current.contactDetails).toBeNull()
   })
 
+  it('debería poblar selectedSeat al invocar setSelectedSeat con un asiento (mutación de salida del Paso 3)', () => {
+    // Given: el hook montado con su estado inicial
+    const { result } = renderHook(() => usePurchase(), { wrapper })
+
+    // When: se invoca setSelectedSeat con un asiento válido
+    act(() => {
+      result.current.setSelectedSeat(mockSelectedSeat)
+    })
+
+    // Then: el slice purchase queda poblado con el asiento seleccionado
+    expect(result.current.selectedSeat).toEqual(mockSelectedSeat)
+  })
+
+  it('debería volver a selectedSeat null al invocar setSelectedSeat con null (deselección)', () => {
+    // Given: un asiento ya seleccionado en el contexto
+    const { result } = renderHook(() => usePurchase(), { wrapper })
+    act(() => {
+      result.current.setSelectedSeat(mockSelectedSeat)
+    })
+    expect(result.current.selectedSeat).toEqual(mockSelectedSeat)
+
+    // When: se invoca setSelectedSeat(null)
+    act(() => {
+      result.current.setSelectedSeat(null)
+    })
+
+    // Then: selectedSeat vuelve a su estado inicial
+    expect(result.current.selectedSeat).toBeNull()
+  })
+
+  it('debería reemplazar selectedSeat al invocar setSelectedSeat con un asiento distinto (cambio de selección)', () => {
+    // Given: un asiento ya seleccionado en el contexto
+    const { result } = renderHook(() => usePurchase(), { wrapper })
+    act(() => {
+      result.current.setSelectedSeat(mockSelectedSeat)
+    })
+
+    // When: se invoca setSelectedSeat con un asiento distinto
+    const anotherSeat: SelectedSeat = {
+      seatId: 'sea-003',
+      row: 2,
+      col: 1,
+      zoneId: 'zon-002',
+      zoneName: 'General',
+      price: 80,
+    }
+    act(() => {
+      result.current.setSelectedSeat(anotherSeat)
+    })
+
+    // Then: selectedSeat refleja únicamente la nueva selección (un único valor)
+    expect(result.current.selectedSeat).toEqual(anotherSeat)
+  })
+
+  it('debería mantener selectedSeat independiente de selectedEvent y contactDetails', () => {
+    // Given: el hook montado con su estado inicial
+    const { result } = renderHook(() => usePurchase(), { wrapper })
+
+    // When: se setea únicamente el asiento
+    act(() => {
+      result.current.setSelectedSeat(mockSelectedSeat)
+    })
+
+    // Then: selectedEvent y contactDetails permanecen sin tocar
+    expect(result.current.selectedSeat).toEqual(mockSelectedSeat)
+    expect(result.current.selectedEvent).toBeNull()
+    expect(result.current.contactDetails).toBeNull()
+  })
+
   it('debería retornar el valor por defecto "no-op" cuando usePurchase se usa fuera de PurchaseProvider, sin lanzar error', () => {
     // Given/When: se monta el hook sin envolverlo en <PurchaseProvider>
     const { result } = renderHook(() => usePurchase())
@@ -119,9 +206,13 @@ describe('PurchaseProvider / usePurchase', () => {
     // Then: retorna el contexto por defecto, sin romper el árbol
     expect(result.current.selectedEvent).toBeNull()
     expect(result.current.contactDetails).toBeNull()
+    expect(result.current.selectedSeat).toBeNull()
     expect(() => result.current.setSelectedEvent(mockEvent)).not.toThrow()
     expect(() =>
       result.current.setContactDetails(mockContactDetails),
+    ).not.toThrow()
+    expect(() =>
+      result.current.setSelectedSeat(mockSelectedSeat),
     ).not.toThrow()
   })
 })
