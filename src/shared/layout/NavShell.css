@@ -1,0 +1,241 @@
+/**
+ * Estilos del Layout Shell (SpecLayout.md §2, §3).
+ *
+ * Un único breakpoint a 1024px, resuelto solo con media queries (sin JS):
+ * - Desktop (> 1024px): sidebar fijo a la izquierda.
+ * - Mobile y Tablet (<= 1024px): topbar superior (logo + perfil + logout)
+ *   y navegación inferior fija con los nav items.
+ *
+ * El nav item activo se resalta con un borde izquierdo en
+ * `--color-aurora-orange` (SpecLayout.md §2.1), token definido en
+ * src/styles/tokens.css.
+ */
+.nav-shell {
+  min-height: 100vh;
+  display: flex;
+}
+
+.nav-shell-content {
+  flex: 1;
+  min-width: 0;
+  padding: 32px;
+}
+
+/* --- Sidebar (Desktop) --- */
+.nav-shell-sidebar {
+  width: 240px;
+  min-height: 100vh;
+  flex-shrink: 0;
+  background-color: var(--color-bg-medium);
+  border-right: var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 24px 16px;
+}
+
+.nav-shell-logo {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--color-frost-2);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.nav-shell-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 24px;
+}
+
+.nav-shell-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-left: 3px solid transparent;
+  border-radius: var(--radius-input);
+  color: var(--color-snow-1);
+  text-decoration: none;
+  font-size: 0.95rem;
+}
+
+.nav-shell-item:hover {
+  background-color: var(--color-bg-light);
+}
+
+.nav-shell-item-active {
+  border-left: 3px solid var(--color-aurora-orange);
+  background-color: var(--color-bg-light);
+  color: var(--color-snow-3);
+  font-weight: 600;
+}
+
+.nav-shell-item-disabled {
+  color: var(--color-bg-lighter);
+  cursor: not-allowed;
+}
+
+.nav-shell-item-label {
+  flex: 1;
+}
+
+.nav-shell-badge {
+  background-color: var(--color-aurora-yellow);
+  color: var(--color-bg-dark);
+  border-radius: 4px;
+  font-size: 0.65rem;
+  font-weight: 700;
+  padding: 2px 6px;
+  letter-spacing: 0.05em;
+}
+
+/* --- Perfil / Logout (compartido entre sidebar y topbar) --- */
+.nav-shell-profile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.nav-shell-sidebar .nav-shell-profile {
+  flex-direction: column;
+  align-items: stretch;
+  border-top: var(--border-subtle);
+  padding-top: 16px;
+}
+
+.nav-shell-user {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.nav-shell-user-avatar {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background-color: var(--color-frost-4);
+  color: var(--color-snow-3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+}
+
+.nav-shell-user-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.nav-shell-user-name {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--color-snow-2);
+}
+
+.nav-shell-user-email {
+  font-size: 0.75rem;
+  color: var(--color-snow-1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nav-shell-logout {
+  background-color: var(--color-aurora-red);
+  border: none;
+  border-radius: var(--radius-input);
+  color: var(--color-snow-3);
+  padding: 8px 12px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.nav-shell-logout:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+/* --- Topbar (Mobile/Tablet) --- */
+.nav-shell-topbar {
+  display: none;
+}
+
+/* --- Navegación inferior (Mobile/Tablet) --- */
+.nav-shell-bottomnav {
+  display: none;
+}
+
+@media (max-width: 1024px) {
+  .nav-shell {
+    flex-direction: column;
+  }
+
+  .nav-shell-sidebar {
+    display: none;
+  }
+
+  .nav-shell-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 12px 16px;
+    background-color: var(--color-bg-medium);
+    border-bottom: var(--border-subtle);
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+
+  .nav-shell-topbar .nav-shell-profile {
+    flex: 1;
+    justify-content: flex-end;
+  }
+
+  .nav-shell-content {
+    padding: 20px 16px 88px;
+  }
+
+  .nav-shell-bottomnav {
+    display: flex;
+    justify-content: space-around;
+    align-items: stretch;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background-color: var(--color-bg-medium);
+    border-top: var(--border-subtle);
+    z-index: 1;
+  }
+
+  .nav-shell-bottomnav .nav-shell-item {
+    flex: 1;
+    flex-direction: column;
+    gap: 4px;
+    border-left: none;
+    border-top: 3px solid transparent;
+    border-radius: 0;
+    text-align: center;
+    font-size: 0.75rem;
+    padding: 8px 4px;
+  }
+
+  .nav-shell-bottomnav .nav-shell-item-active {
+    border-left: none;
+    border-top: 3px solid var(--color-aurora-orange);
+  }
+
+  .nav-shell-bottomnav .nav-shell-badge {
+    position: absolute;
+    margin-top: -18px;
+    margin-left: 18px;
+  }
+}

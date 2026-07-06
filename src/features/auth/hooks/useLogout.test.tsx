@@ -6,8 +6,10 @@ import { MemoryRouter } from 'react-router-dom'
 import { useLogout } from './useLogout'
 import { logout } from '../../../api/endpoints/authApi'
 import { clearToken } from '../../../api/tokenStorage'
+import { useAuth } from '../../../app/providers/AuthProvider'
 
 const navigateMock = vi.fn()
+const resetUserMock = vi.fn()
 
 vi.mock('react-router-dom', async (importOriginal) => {
   const actual = await importOriginal<typeof import('react-router-dom')>()
@@ -25,6 +27,16 @@ vi.mock('../../../api/tokenStorage', () => ({
   clearToken: vi.fn(),
 }))
 
+/**
+ * useAuth se mockea para poder espiar resetUser (SpecState.md §2 —
+ * TF-4/REFACTOR: useLogout ahora también resetea el slice `auth` al
+ * finalizar el flujo de logout, con éxito o con 401 ya manejado por el
+ * interceptor global).
+ */
+vi.mock('../../../app/providers/AuthProvider', () => ({
+  useAuth: vi.fn(),
+}))
+
 function wrapper({ children }: { children: ReactNode }) {
   return <MemoryRouter>{children}</MemoryRouter>
 }
@@ -40,9 +52,15 @@ function errorWithResponse(status: number, data: unknown) {
 describe('useLogout', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    ;(useAuth as Mock).mockReturnValue({
+      user: null,
+      isAuthenticated: false,
+      setUser: vi.fn(),
+      resetUser: resetUserMock,
+    })
   })
 
-  it('debería llamar a logout, limpiar el token y navegar a /login cuando el backend responde 200 (SpecAuth.md §3.1)', async () => {
+  it('debería llamar a logout, limpiar el token, resetear el usuario del contexto auth y navegar a /login cuando el backend responde 200 (SpecAuth.md §3.1)', async () => {
     // Given: logout resuelve exitosamente
     ;(logout as Mock).mockResolvedValue({ message: 'Logged out successfully' })
     const { result } = renderHook(() => useLogout(), { wrapper })
@@ -52,9 +70,10 @@ describe('useLogout', () => {
       await result.current.handleLogout()
     })
 
-    // Then: se limpia el token y se navega a /login
+    // Then: se limpia el token, se resetea el slice auth y se navega a /login
     expect(logout).toHaveBeenCalledTimes(1)
     expect(clearToken).toHaveBeenCalledTimes(1)
+    expect(resetUserMock).toHaveBeenCalledTimes(1)
     expect(navigateMock).toHaveBeenCalledWith('/login', { replace: true })
   })
 
@@ -89,7 +108,7 @@ describe('useLogout', () => {
     expect(result.current.isLoggingOut).toBe(false)
   })
 
-  it('no debería re-lanzar el error ni dejarlo sin capturar cuando el backend responde 401 (ya manejado por el interceptor global)', async () => {
+  it('no debería re-lanzar el error ni dejarlo sin capturar cuando el backend responde 401, pero sí debería resetear el usuario del contexto auth en el finally (ya manejado por el interceptor global)', async () => {
     // Given: logout rechaza con un 401 UNAUTHORIZED (SpecAuth.md §3.1 paso 4)
     ;(logout as Mock).mockRejectedValue(
       errorWithResponse(401, {
@@ -106,13 +125,15 @@ describe('useLogout', () => {
       }),
     ).resolves.not.toThrow()
 
-    // Then: el componente de logout no duplica la limpieza de sesión — eso ya lo hizo el interceptor global
+    // Then: el componente de logout no duplica clearToken/navigate — eso ya lo hizo el interceptor global —
+    // pero sí resetea el slice auth en el finally, porque la sesión igualmente termina
     expect(clearToken).not.toHaveBeenCalled()
     expect(navigateMock).not.toHaveBeenCalled()
+    expect(resetUserMock).toHaveBeenCalledTimes(1)
     expect(result.current.isLoggingOut).toBe(false)
   })
 
-  it('no debería llamar a clearToken ni navegar cuando ocurre un error de red inesperado', async () => {
+  it('no debería llamar a clearToken ni navegar cuando ocurre un error de red inesperado, pero sí debería resetear el usuario del contexto auth en el finally', async () => {
     // Given: logout rechaza con un error sin respuesta del servidor
     ;(logout as Mock).mockRejectedValue(new Error('Network Error'))
     const { result } = renderHook(() => useLogout(), { wrapper })
@@ -122,9 +143,11 @@ describe('useLogout', () => {
       await result.current.handleLogout()
     })
 
-    // Then: el error se captura silenciosamente, sin efectos de sesión
+    // Then: el error se captura silenciosamente, sin efectos de sesión de token/navegación,
+    // pero el slice auth igual se resetea en el finally
     expect(clearToken).not.toHaveBeenCalled()
     expect(navigateMock).not.toHaveBeenCalled()
+    expect(resetUserMock).toHaveBeenCalledTimes(1)
     expect(result.current.isLoggingOut).toBe(false)
   })
 })
