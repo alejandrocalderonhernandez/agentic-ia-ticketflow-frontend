@@ -68,3 +68,33 @@
   color: var(--color-frost-2);
   font-weight: 600;
 }
+
+/* Pagination (FIX-1) */
+.events-pagination {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-top: 2%;
+}
+
+.events-pagination-button {
+  background: none;
+  border: var(--border-subtle);
+  border-radius: var(--radius-input);
+  color: var(--color-snow-2);
+  padding: 6px 12px;
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+
+.events-pagination-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.events-pagination-button-active {
+  border-color: var(--color-frost-3);
+  color: var(--color-snow-3);
+  background-color: var(--color-bg-light);
+}

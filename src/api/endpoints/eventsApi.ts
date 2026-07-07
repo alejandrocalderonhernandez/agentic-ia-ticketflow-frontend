@@ -21,6 +21,23 @@ export interface GetEventsResponse {
   data: Event[]
 }
 
+export interface GetEventsPaginatedParams {
+  page?: number
+  limit?: number
+}
+
+export interface EventsPagination {
+  page: number
+  limit: number
+  total: number
+  totalPages: number
+}
+
+export interface GetEventsPaginatedResponse {
+  data: Event[]
+  pagination: EventsPagination
+}
+
 export type VenueType = 'arena' | 'halfmoon' | 'flat'
 export type SeatStatus = 'available' | 'occupied'
 
@@ -53,6 +70,20 @@ export interface EventSeatsResponse {
  */
 export async function getEvents(): Promise<GetEventsResponse> {
   const response = await httpClient.get<GetEventsResponse>('/events')
+  return response.data
+}
+
+/**
+ * `GET /events/paginated` — Protegido. Usado por el Paso 1 del Purchase
+ * Flow (FIX-1) para paginar el grid de eventos, 6 por página.
+ */
+export async function getEventsPaginated(
+  params?: GetEventsPaginatedParams,
+): Promise<GetEventsPaginatedResponse> {
+  const response = await httpClient.get<GetEventsPaginatedResponse>(
+    '/events/paginated',
+    { params },
+  )
   return response.data
 }
 

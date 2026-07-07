@@ -1,8 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { Mock } from 'vitest'
 import { httpClient } from '../httpClient'
-import { getEvents, getEventSeats } from './eventsApi'
-import type { GetEventsResponse, EventSeatsResponse } from './eventsApi'
+import { getEvents, getEventSeats, getEventsPaginated } from './eventsApi'
+import type {
+  GetEventsResponse,
+  EventSeatsResponse,
+  GetEventsPaginatedResponse,
+} from './eventsApi'
 
 vi.mock('../httpClient', () => ({
   httpClient: {
@@ -63,6 +67,50 @@ describe('eventsApi', () => {
 
       // When/Then: getEvents propaga el error tal cual
       await expect(getEvents()).rejects.toBe(error)
+    })
+  })
+
+  describe('getEventsPaginated', () => {
+    it('debería llamar a GET /events/paginated con page/limit como query params y retornar response.data (FIX-1)', async () => {
+      // Given: httpClient.get resuelve con una página de eventos + metadata de paginación
+      const responseData: GetEventsPaginatedResponse = {
+        data: [
+          {
+            id: 'evt-001',
+            venueId: 'ven-001',
+            name: 'Bad Liebre',
+            date: '2025-02-15',
+            time: '21:00',
+            location: 'Ciudad de México, México',
+            imageUrl: 'https://example.com/bad-liebre.png',
+            basePrice: 150,
+            currency: 'USD',
+          },
+        ],
+        pagination: { page: 1, limit: 6, total: 20, totalPages: 4 },
+      }
+      ;(httpClient.get as Mock).mockResolvedValue({ data: responseData })
+
+      // When: se invoca getEventsPaginated con page y limit
+      const result = await getEventsPaginated({ page: 1, limit: 6 })
+
+      // Then: se llamó a httpClient.get con la url y los params exactos, y se retornó response.data
+      expect(httpClient.get).toHaveBeenCalledWith('/events/paginated', {
+        params: { page: 1, limit: 6 },
+      })
+      expect(result).toEqual(responseData)
+    })
+
+    it('debería propagar el error 401 UNAUTHORIZED cuando el token es inválido o falta', async () => {
+      // Given: el backend responde 401
+      const error = errorWithResponse(401, {
+        error: 'UNAUTHORIZED',
+        message: 'Invalid or missing token',
+      })
+      ;(httpClient.get as Mock).mockRejectedValue(error)
+
+      // When/Then: getEventsPaginated propaga el error tal cual
+      await expect(getEventsPaginated({ page: 1, limit: 6 })).rejects.toBe(error)
     })
   })
 

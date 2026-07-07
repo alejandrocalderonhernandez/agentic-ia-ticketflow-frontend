@@ -4,7 +4,7 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router-dom'
 import PurchaseStepper from './PurchaseStepper'
 import { PurchaseProvider } from '../providers/PurchaseProvider'
-import { getEvents, getEventSeats } from '../../../api/endpoints/eventsApi'
+import { getEventsPaginated, getEventSeats } from '../../../api/endpoints/eventsApi'
 import { useAuth } from '../../../app/providers/AuthProvider'
 import { getCurrentUser } from '../../../api/endpoints/usersApi'
 import { processPayment } from '../../../api/endpoints/paymentApi'
@@ -12,7 +12,7 @@ import { createBooking } from '../../../api/endpoints/bookingsApi'
 import type {
   Event,
   EventSeatsResponse,
-  GetEventsResponse,
+  GetEventsPaginatedResponse,
 } from '../../../api/endpoints/eventsApi'
 import type { CurrentUser } from '../../../api/endpoints/usersApi'
 import type { ProcessPaymentResponse } from '../../../api/endpoints/paymentApi'
@@ -34,7 +34,7 @@ import type { Booking } from '../../../api/endpoints/bookingsApi'
  * directamente (`getStepContainers`) en vez de `toBeVisible()`.
  */
 vi.mock('../../../api/endpoints/eventsApi', () => ({
-  getEvents: vi.fn(),
+  getEventsPaginated: vi.fn(),
   getEventSeats: vi.fn(),
 }))
 
@@ -187,8 +187,11 @@ async function advanceToStep4(container: HTMLElement) {
 describe('PurchaseStepper', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    const responseData: GetEventsResponse = { data: [mockEvent] }
-    ;(getEvents as Mock).mockResolvedValue(responseData)
+    const responseData: GetEventsPaginatedResponse = {
+      data: [mockEvent],
+      pagination: { page: 1, limit: 6, total: 1, totalPages: 1 },
+    }
+    ;(getEventsPaginated as Mock).mockResolvedValue(responseData)
     ;(useAuth as Mock).mockReturnValue({
       user: mockUser,
       isAuthenticated: true,
@@ -282,13 +285,13 @@ describe('PurchaseStepper', () => {
     expect(eventCard).toHaveAttribute('aria-pressed', 'true')
   })
 
-  it('no debería repetir la llamada a GET /events al volver del Paso 2 al Paso 1 (SpecPurchase.md §5, el Paso 1 permanece montado)', async () => {
+  it('no debería repetir la llamada a GET /events/paginated al volver del Paso 2 al Paso 1 (SpecPurchase.md §5, el Paso 1 permanece montado)', async () => {
     // Given: el usuario ya avanzó al Paso 2 y regresó al Paso 1
     const { container } = renderStepper()
     await waitFor(() => {
       expect(screen.getByRole('button', { name: /Bad Liebre/i })).toBeInTheDocument()
     })
-    expect(getEvents).toHaveBeenCalledTimes(1)
+    expect(getEventsPaginated).toHaveBeenCalledTimes(1)
 
     const { step1 } = getStepContainers(container)
     fireEvent.click(within(step1).getByRole('button', { name: /Bad Liebre/i }))
@@ -302,10 +305,10 @@ describe('PurchaseStepper', () => {
     const { step2: step2Current } = getStepContainers(container)
     fireEvent.click(within(step2Current).getByRole('button', { name: 'Back' }))
 
-    // Then: getEvents (GET /events) no se vuelve a llamar — EventSelector nunca se desmontó
+    // Then: getEventsPaginated (GET /events/paginated) no se vuelve a llamar — EventSelector nunca se desmontó
     const { step1: step1After } = getStepContainers(container)
     expect(isHidden(step1After)).toBe(false)
-    expect(getEvents).toHaveBeenCalledTimes(1)
+    expect(getEventsPaginated).toHaveBeenCalledTimes(1)
   })
 
   it('debería avanzar del Paso 2 al Paso 3 al enviar el formulario ya completo (SpecSeatMap.md, TF-6)', async () => {

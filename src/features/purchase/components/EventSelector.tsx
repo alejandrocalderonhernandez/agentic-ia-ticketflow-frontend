@@ -1,14 +1,16 @@
 /**
  * Paso 1 del Purchase Flow — Seleccionar Evento (SpecPurchase.md §1, §3, §4).
  *
- * Componente de UI puro: la carga de eventos (`GET /events`) vive en
- * `useEventSelector`, y la mutación del slice `purchase` se hace vía
+ * Componente de UI puro: la carga paginada de eventos (`GET
+ * /events/paginated`, FIX-1) vive en `useEventSelector`, y la mutación del
+ * slice `purchase` se hace vía
  * `usePurchase().setSelectedEvent` — este componente no contiene regla de
  * negocio propia. El botón Next permanece deshabilitado hasta que
  * `selectedEvent` no sea nulo (guarda de salida del Paso 1).
  */
 import { usePurchase } from '../providers/PurchaseProvider'
 import { useEventSelector } from '../hooks/useEventSelector'
+import EventsPagination from './EventsPagination'
 import type { Event } from '../../../api/endpoints/eventsApi'
 import './EventSelector.css'
 
@@ -18,7 +20,7 @@ interface EventSelectorProps {
 
 function EventSelector({ onNext }: EventSelectorProps) {
   const { selectedEvent, setSelectedEvent } = usePurchase()
-  const { events, isLoading, error } = useEventSelector()
+  const { events, isLoading, error, page, totalPages, setPage } = useEventSelector()
 
   function handleSelect(event: Event) {
     setSelectedEvent(event)
@@ -74,6 +76,10 @@ function EventSelector({ onNext }: EventSelectorProps) {
             )
           })}
         </div>
+      )}
+
+      {!isLoading && !error && (
+        <EventsPagination page={page} totalPages={totalPages} onPageChange={setPage} />
       )}
 
       <div className="purchase-step-actions">

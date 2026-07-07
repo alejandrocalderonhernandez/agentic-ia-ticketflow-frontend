@@ -44,6 +44,19 @@ function setupPurchaseMock(selectedEvent: Event | null = null) {
   })
 }
 
+/** Valores por defecto de useEventSelector (FIX-1): sin paginación visible. */
+function useEventSelectorMock(overrides: Partial<ReturnType<typeof useEventSelector>>) {
+  return {
+    events: [],
+    isLoading: false,
+    error: null,
+    page: 1,
+    totalPages: 1,
+    setPage: vi.fn(),
+    ...overrides,
+  }
+}
+
 describe('EventSelector', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -52,11 +65,9 @@ describe('EventSelector', () => {
   it('debería mostrar el mensaje de carga cuando isLoading es true', () => {
     // Given: useEventSelector reporta carga en curso
     setupPurchaseMock()
-    ;(useEventSelector as Mock).mockReturnValue({
-      events: [],
-      isLoading: true,
-      error: null,
-    })
+    ;(useEventSelector as Mock).mockReturnValue(
+      useEventSelectorMock({ events: [], isLoading: true, error: null }),
+    )
 
     // When: se renderiza EventSelector
     render(<EventSelector onNext={vi.fn()} />)
@@ -69,11 +80,12 @@ describe('EventSelector', () => {
   it('debería mostrar el mensaje de error con role alert cuando useEventSelector reporta error', () => {
     // Given: useEventSelector reporta un error de carga
     setupPurchaseMock()
-    ;(useEventSelector as Mock).mockReturnValue({
-      events: [],
-      isLoading: false,
-      error: 'No se pudieron cargar los eventos. Intenta nuevamente.',
-    })
+    ;(useEventSelector as Mock).mockReturnValue(
+      useEventSelectorMock({
+        events: [],
+        error: 'No se pudieron cargar los eventos. Intenta nuevamente.',
+      }),
+    )
 
     // When: se renderiza EventSelector
     render(<EventSelector onNext={vi.fn()} />)
@@ -87,11 +99,9 @@ describe('EventSelector', () => {
   it('debería renderizar la lista de eventos cuando la carga termina sin error', () => {
     // Given: useEventSelector expone la lista de eventos ya cargada
     setupPurchaseMock()
-    ;(useEventSelector as Mock).mockReturnValue({
-      events: mockEvents,
-      isLoading: false,
-      error: null,
-    })
+    ;(useEventSelector as Mock).mockReturnValue(
+      useEventSelectorMock({ events: mockEvents }),
+    )
 
     // When: se renderiza EventSelector
     render(<EventSelector onNext={vi.fn()} />)
@@ -104,11 +114,9 @@ describe('EventSelector', () => {
   it('debería deshabilitar el botón Next cuando no hay ningún evento seleccionado', () => {
     // Given: selectedEvent es null
     setupPurchaseMock(null)
-    ;(useEventSelector as Mock).mockReturnValue({
-      events: mockEvents,
-      isLoading: false,
-      error: null,
-    })
+    ;(useEventSelector as Mock).mockReturnValue(
+      useEventSelectorMock({ events: mockEvents }),
+    )
 
     // When: se renderiza EventSelector
     render(<EventSelector onNext={vi.fn()} />)
@@ -120,11 +128,9 @@ describe('EventSelector', () => {
   it('debería habilitar el botón Next y marcar aria-pressed en la card seleccionada cuando ya hay un evento seleccionado', () => {
     // Given: selectedEvent ya coincide con uno de los eventos listados
     setupPurchaseMock(mockEvents[0])
-    ;(useEventSelector as Mock).mockReturnValue({
-      events: mockEvents,
-      isLoading: false,
-      error: null,
-    })
+    ;(useEventSelector as Mock).mockReturnValue(
+      useEventSelectorMock({ events: mockEvents }),
+    )
 
     // When: se renderiza EventSelector
     render(<EventSelector onNext={vi.fn()} />)
@@ -146,11 +152,9 @@ describe('EventSelector', () => {
       setSelectedEvent: setSelectedEventMock,
       setContactDetails: vi.fn(),
     })
-    ;(useEventSelector as Mock).mockReturnValue({
-      events: mockEvents,
-      isLoading: false,
-      error: null,
-    })
+    ;(useEventSelector as Mock).mockReturnValue(
+      useEventSelectorMock({ events: mockEvents }),
+    )
     render(<EventSelector onNext={vi.fn()} />)
 
     // When: se hace click en la card del evento
@@ -163,11 +167,9 @@ describe('EventSelector', () => {
   it('debería invocar onNext al hacer click en el botón Next cuando está habilitado', () => {
     // Given: un evento ya seleccionado, botón Next habilitado
     setupPurchaseMock(mockEvents[0])
-    ;(useEventSelector as Mock).mockReturnValue({
-      events: mockEvents,
-      isLoading: false,
-      error: null,
-    })
+    ;(useEventSelector as Mock).mockReturnValue(
+      useEventSelectorMock({ events: mockEvents }),
+    )
     const onNext = vi.fn()
     render(<EventSelector onNext={onNext} />)
 
@@ -176,5 +178,37 @@ describe('EventSelector', () => {
 
     // Then: se invoca el callback onNext recibido por props
     expect(onNext).toHaveBeenCalledTimes(1)
+  })
+
+  it('debería renderizar la paginación con la página actual y delegar el cambio de página en setPage (FIX-1)', () => {
+    // Given: useEventSelector reporta varias páginas de eventos
+    const setPageMock = vi.fn()
+    setupPurchaseMock()
+    ;(useEventSelector as Mock).mockReturnValue(
+      useEventSelectorMock({ events: mockEvents, page: 2, totalPages: 4, setPage: setPageMock }),
+    )
+
+    // When: se renderiza EventSelector y se hace click en la página 3
+    render(<EventSelector onNext={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: '3' }))
+
+    // Then: se delega en setPage con el número de página clickeado
+    expect(setPageMock).toHaveBeenCalledWith(3)
+  })
+
+  it('no debería renderizar la paginación cuando totalPages es 1 o menos', () => {
+    // Given: useEventSelector reporta una sola página
+    setupPurchaseMock()
+    ;(useEventSelector as Mock).mockReturnValue(
+      useEventSelectorMock({ events: mockEvents, page: 1, totalPages: 1 }),
+    )
+
+    // When: se renderiza EventSelector
+    render(<EventSelector onNext={vi.fn()} />)
+
+    // Then: no se muestra la barra de paginación
+    expect(
+      screen.queryByRole('navigation', { name: 'Paginación de eventos' }),
+    ).not.toBeInTheDocument()
   })
 })

@@ -1,0 +1,206 @@
+/**
+ * Estilos de My Bookings (SpecBookings.md; Context.md §5.5). Paleta Nord
+ * (`src/styles/tokens.css`), mismo criterio visual que
+ * `src/features/purchase/components/*.css`.
+ */
+.bookings-list {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.bookings-list-heading {
+  color: var(--color-snow-3);
+  margin: 0;
+}
+
+.bookings-list-status {
+  color: var(--color-snow-2);
+}
+
+.bookings-list-error {
+  color: var(--color-aurora-red);
+}
+
+.bookings-error-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: var(--radius-input);
+  border: 1px solid var(--color-aurora-red);
+  color: var(--color-aurora-red);
+}
+
+.bookings-error-banner-dismiss {
+  background: none;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+/* Filters */
+.bookings-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+}
+
+.bookings-filter-input {
+  background-color: var(--color-bg-dark);
+  border: var(--border-subtle);
+  border-radius: var(--radius-input);
+  color: var(--color-snow-1);
+  padding: 8px 10px;
+  font-size: 0.9rem;
+}
+
+.bookings-filter-input:focus {
+  outline: 2px solid var(--color-frost-3);
+  outline-offset: 1px;
+}
+
+.bookings-filter-date-label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.8rem;
+  color: var(--color-snow-2);
+}
+
+/* Table */
+.bookings-table {
+  width: 100%;
+  border-collapse: collapse;
+  background-color: var(--color-bg-medium);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+}
+
+.bookings-table th,
+.bookings-table td {
+  padding: 12px 14px;
+  text-align: left;
+  border-bottom: var(--border-subtle);
+  color: var(--color-snow-1);
+  font-size: 0.9rem;
+}
+
+.bookings-table th {
+  color: var(--color-snow-3);
+  font-weight: 600;
+}
+
+.bookings-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.bookings-status-badge {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
+.bookings-status-confirmed {
+  background-color: rgba(163, 190, 140, 0.2);
+  color: var(--color-aurora-green);
+}
+
+.bookings-status-pending {
+  background-color: rgba(235, 203, 139, 0.2);
+  color: var(--color-aurora-yellow);
+}
+
+.bookings-status-cancelled {
+  background-color: rgba(191, 97, 106, 0.2);
+  color: var(--color-aurora-red);
+}
+
+.bookings-cancel-button {
+  background-color: var(--color-aurora-red);
+  border: none;
+  border-radius: var(--radius-input);
+  color: var(--color-snow-3);
+  padding: 6px 12px;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.bookings-cancel-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.bookings-modal-secondary-button {
+  background: none;
+  border: var(--border-subtle);
+  border-radius: var(--radius-input);
+  color: var(--color-snow-2);
+  padding: 8px 16px;
+  cursor: pointer;
+}
+
+/* Empty state */
+.bookings-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 48px 16px;
+  color: var(--color-snow-2);
+}
+
+.bookings-empty-icon {
+  font-size: 2.5rem;
+}
+
+.bookings-empty-message {
+  font-size: 1rem;
+  margin: 0;
+}
+
+.bookings-empty-cta {
+  background-color: var(--color-frost-3);
+  border: none;
+  border-radius: var(--radius-input);
+  color: var(--color-bg-dark);
+  padding: 10px 18px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Pagination */
+.bookings-pagination {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.bookings-pagination-button {
+  background: none;
+  border: var(--border-subtle);
+  border-radius: var(--radius-input);
+  color: var(--color-snow-2);
+  padding: 6px 12px;
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+
+.bookings-pagination-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.bookings-pagination-button-active {
+  border-color: var(--color-frost-3);
+  color: var(--color-snow-3);
+  background-color: var(--color-bg-light);
+}
