@@ -59,6 +59,25 @@
   font-size: 0.9rem;
 }
 
+.bookings-filter-search-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.bookings-filter-search-icon {
+  position: absolute;
+  left: 8px;
+  width: 15px;
+  height: 15px;
+  color: var(--color-snow-1);
+  pointer-events: none;
+}
+
+.bookings-filter-search-input {
+  padding-left: 30px;
+}
+
 .bookings-filter-input:focus {
   outline: 2px solid var(--color-frost-3);
   outline-offset: 1px;
@@ -124,6 +143,9 @@
 }
 
 .bookings-cancel-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   background-color: var(--color-aurora-red);
   border: none;
   border-radius: var(--radius-input);
@@ -139,12 +161,21 @@
 }
 
 .bookings-modal-secondary-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   background: none;
   border: var(--border-subtle);
   border-radius: var(--radius-input);
   color: var(--color-snow-2);
   padding: 8px 16px;
   cursor: pointer;
+}
+
+.bookings-cancel-button svg,
+.bookings-modal-secondary-button svg {
+  width: 15px;
+  height: 15px;
 }
 
 /* Empty state */

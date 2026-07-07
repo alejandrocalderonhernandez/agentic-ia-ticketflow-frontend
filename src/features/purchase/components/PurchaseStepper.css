@@ -20,11 +20,20 @@
 
 .purchase-next-button,
 .purchase-back-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   border-radius: var(--radius-input);
   padding: 10px 20px;
   font-size: 0.95rem;
   font-weight: 600;
   cursor: pointer;
+}
+
+.purchase-next-button svg,
+.purchase-back-button svg {
+  width: 16px;
+  height: 16px;
 }
 
 .purchase-next-button {

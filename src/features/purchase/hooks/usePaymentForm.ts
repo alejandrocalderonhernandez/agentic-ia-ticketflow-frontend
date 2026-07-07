@@ -5,13 +5,16 @@
  * Encapsula toda la regla de negocio del paso: selección de método de
  * pago (card/paypal), formulario de tarjeta con react-hook-form +
  * zodResolver (mismo patrón que `useContactDetailsForm.ts`), el
- * autoformateo de card number (`XXXX XXXX XXXX XXXX`) y expiration date
- * (`MM/YY`), el estado de `isProcessing`/spinner, el manejo de error (402
- * declined, 409 seat unavailable, otros) y la orquestación de la llamada
- * encadenada `processPayment` -> `createBooking` -> mutación de
- * `paymentResult` en el slice -> callback de avance al Paso 5. El
- * componente de UI (`PaymentForm`) no debe contener ninguna de estas
- * reglas.
+ * autoformateo de card number (`XXXX XXXX XXXX XXXX`), el estado de
+ * `isProcessing`/spinner, el manejo de error (402 declined, 409 seat
+ * unavailable, otros) y la orquestación de la llamada encadenada
+ * `processPayment` -> `createBooking` -> mutación de `paymentResult` en el
+ * slice -> callback de avance al Paso 5. El componente de UI
+ * (`PaymentForm`) no debe contener ninguna de estas reglas.
+ *
+ * `expirationDate` (FIX-2) usa un `<input type="month">` nativo — el
+ * navegador ya entrega el valor en formato `YYYY-MM`, por lo que no
+ * necesita el wrapper de autoformateo que sí requiere `cardNumber`.
  *
  * Nota sobre el payload de `POST /payment/process` (SpecHttp.md §5.7,
  * §4): el único campo permitido es `method` — los datos del formulario de
@@ -30,6 +33,15 @@ import type { CreateBookingRequest } from '../../../api/endpoints/bookingsApi'
 import { normalizeHttpError } from '../../../api/httpErrors'
 import { cardPaymentSchema } from '../../../schemas/payment.schema'
 import type { CardPaymentDetails } from '../../../schemas/payment.schema'
+import { showToast } from '../../../shared/components/Toast'
+
+/**
+ * URL oficial de PayPal — redirect simbólico (FIX-2, no un checkout real):
+ * se abre en una pestaña nueva para no abandonar el stepper, cuyo flujo de
+ * pago simulado (`processPayment` -> `createBooking`) sigue corriendo en la
+ * pestaña actual (SpecPurchase.md §3, "botón de redirección simulada").
+ */
+const PAYPAL_URL = 'https://www.paypal.com'
 
 /** Service fee fijo (Context.md §5.4, Paso 4 — resumen de orden). */
 const SERVICE_FEE = 8
@@ -54,18 +66,6 @@ const EMPTY_CARD_DETAILS: CardPaymentDetails = {
 export function formatCardNumber(rawValue: string): string {
   const digitsOnly = rawValue.replace(/\D/g, '').slice(0, 16)
   return digitsOnly.replace(/(.{4})/g, '$1 ').trim()
-}
-
-/**
- * Autoformatea la fecha de expiración como `MM/YY` (SpecPurchase.md §3,
- * Paso 4 — solo máscara, sin validación de fecha futura).
- */
-export function formatExpirationDate(rawValue: string): string {
-  const digitsOnly = rawValue.replace(/\D/g, '').slice(0, 4)
-  if (digitsOnly.length <= 2) {
-    return digitsOnly
-  }
-  return `${digitsOnly.slice(0, 2)}/${digitsOnly.slice(2)}`
 }
 
 export interface OrderSummary {
@@ -104,7 +104,6 @@ export function usePaymentForm({ onPaid }: UsePaymentFormParams) {
   })
 
   const cardNumberField = register('cardNumber')
-  const expirationDateField = register('expirationDate')
 
   /**
    * Orquesta `POST /payment/process` -> `POST /bookings` -> mutación de
@@ -137,6 +136,7 @@ export function usePaymentForm({ onPaid }: UsePaymentFormParams) {
 
       const booking = await createBooking(bookingPayload)
       setPaymentResult(booking)
+      showToast.success('¡Pago aprobado! Tu reservación fue creada.')
       onPaid()
     } catch (error) {
       const normalized = normalizeHttpError(error)
@@ -146,18 +146,22 @@ export function usePaymentForm({ onPaid }: UsePaymentFormParams) {
         // se llama a POST /bookings, los datos del formulario no se
         // pierden (no se resetea el form con `reset()`).
         setErrorMessage(PAYMENT_DECLINED_MESSAGE)
+        showToast.error(PAYMENT_DECLINED_MESSAGE)
       } else if (normalized.status === 409) {
         // SEAT_UNAVAILABLE (SpecPurchase.md §7, SpecState.md §3.2 —
         // comportamiento de UI documentado como pendiente): se muestra el
         // mensaje del backend tal cual y se permite reintentar, sin
         // navegación automática a otro paso.
         const data = normalized.data as { message?: string } | null
-        setErrorMessage(data?.message ?? SEAT_UNAVAILABLE_FALLBACK_MESSAGE)
+        const message = data?.message ?? SEAT_UNAVAILABLE_FALLBACK_MESSAGE
+        setErrorMessage(message)
+        showToast.error(message)
       } else {
         // Otros errores (400/401/500) ya cubiertos por el interceptor
         // global de httpClient.ts — solo se evita una promesa sin
         // capturar y se reactiva el botón.
         setErrorMessage(GENERIC_ERROR_MESSAGE)
+        showToast.error(GENERIC_ERROR_MESSAGE)
       }
     } finally {
       setIsProcessing(false)
@@ -169,8 +173,15 @@ export function usePaymentForm({ onPaid }: UsePaymentFormParams) {
     void submitPayment('card')
   })
 
-  /** Click en el botón de PayPal — sin campos que validar (SpecPurchase.md §3). */
+  /**
+   * Click en el botón de PayPal — sin campos que validar (SpecPurchase.md
+   * §3). Abre PayPal en una pestaña nueva (redirect simbólico, FIX-2)
+   * mientras el flujo de pago simulado continúa en el stepper.
+   */
   function payWithPaypal() {
+    if (typeof window !== 'undefined') {
+      window.open(PAYPAL_URL, '_blank', 'noopener,noreferrer')
+    }
     void submitPayment('paypal')
   }
 
@@ -178,12 +189,6 @@ export function usePaymentForm({ onPaid }: UsePaymentFormParams) {
   function handleCardNumberChange(event: ChangeEvent<HTMLInputElement>) {
     event.target.value = formatCardNumber(event.target.value)
     cardNumberField.onChange(event)
-  }
-
-  /** Wrapper de onChange del input de expiration date: aplica la máscara antes de notificar a react-hook-form. */
-  function handleExpirationDateChange(event: ChangeEvent<HTMLInputElement>) {
-    event.target.value = formatExpirationDate(event.target.value)
-    expirationDateField.onChange(event)
   }
 
   const orderSummary: OrderSummary | null =
@@ -208,9 +213,7 @@ export function usePaymentForm({ onPaid }: UsePaymentFormParams) {
     register,
     errors,
     cardNumberField,
-    expirationDateField,
     handleCardNumberChange,
-    handleExpirationDateChange,
     onSubmitCard,
     payWithPaypal,
     isProcessing,

@@ -23,6 +23,7 @@ import { cancelBooking } from '../../../api/endpoints/bookingsApi'
 import type { Booking } from '../../../api/endpoints/bookingsApi'
 import { useBookings } from '../providers/BookingsProvider'
 import { normalizeHttpError } from '../../../api/httpErrors'
+import { showToast } from '../../../shared/components/Toast'
 
 export const INVALID_TRANSITION_MESSAGE =
   'Esta reserva ya no puede cancelarse en su estado actual. Se actualizó la información con el estado más reciente.'
@@ -66,16 +67,19 @@ export function useCancelBooking({
         status: response.status,
         cancelledAt: response.cancelledAt,
       })
+      showToast.success('Reservación cancelada correctamente.')
     } catch (error) {
       const normalized = normalizeHttpError(error)
 
       if (normalized.status === 409) {
         // INVALID_TRANSITION: revalidación, no reintento (SpecBookings.md §5.2, punto 5).
         setErrorMessage(INVALID_TRANSITION_MESSAGE)
+        showToast.error(INVALID_TRANSITION_MESSAGE)
         await refetch()
       } else if (normalized.status === 404) {
         // BOOKING_NOT_FOUND: mismo principio de revalidación (SpecBookings.md §5.2, punto 6).
         setErrorMessage(BOOKING_NOT_FOUND_MESSAGE)
+        showToast.error(BOOKING_NOT_FOUND_MESSAGE)
         await refetch()
       }
       // Otros errores (401/403/500) ya cubiertos por el interceptor

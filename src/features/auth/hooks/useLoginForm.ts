@@ -17,6 +17,7 @@ import { normalizeHttpError } from '../../../api/httpErrors'
 import type { NormalizedHttpError } from '../../../api/httpErrors'
 import { loginSchema } from '../../../schemas/auth.schema'
 import type { LoginFormValues } from '../../../schemas/auth.schema'
+import { showToast } from '../../../shared/components/Toast'
 
 const INVALID_CREDENTIALS_MESSAGE = 'Email o password inválidos'
 const DEFAULT_ERROR_MESSAGE = 'No se pudo iniciar sesión. Intenta nuevamente.'
@@ -69,7 +70,9 @@ export function useLoginForm() {
       navigate('/home', { replace: true })
     } catch (error) {
       const normalized = normalizeHttpError(error)
-      setServerError(resolveLoginErrorMessage(normalized))
+      const message = resolveLoginErrorMessage(normalized)
+      setServerError(message)
+      showToast.error(message)
     }
   })
 

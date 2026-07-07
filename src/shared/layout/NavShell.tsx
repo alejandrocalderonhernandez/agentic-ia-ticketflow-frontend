@@ -19,13 +19,16 @@
  */
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { LogOut, Ticket } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import type { CurrentUser } from '../../api/endpoints/usersApi'
+import Footer from './Footer'
 import './NavShell.css'
 
 export interface NavItem {
   id: string
   label: string
-  icon: string
+  icon: LucideIcon
   /** Ruta a la que navega. Ausente si el item está deshabilitado. */
   to?: string
   disabled?: boolean
@@ -56,6 +59,7 @@ function NavItemsList({
     <>
       {navItems.map((item) => {
         const isActive = item.id === activeId
+        const Icon = item.icon
 
         if (item.disabled || !item.to) {
           return (
@@ -64,9 +68,7 @@ function NavItemsList({
               className="nav-shell-item nav-shell-item-disabled"
               aria-disabled="true"
             >
-              <span className="nav-shell-item-icon" aria-hidden="true">
-                {item.icon}
-              </span>
+              <Icon className="nav-shell-item-icon" aria-hidden="true" />
               <span className="nav-shell-item-label">{item.label}</span>
               {item.badge && (
                 <span className="nav-shell-badge">{item.badge}</span>
@@ -86,9 +88,7 @@ function NavItemsList({
             }
             aria-current={isActive ? 'page' : undefined}
           >
-            <span className="nav-shell-item-icon" aria-hidden="true">
-              {item.icon}
-            </span>
+            <Icon className="nav-shell-item-icon" aria-hidden="true" />
             <span className="nav-shell-item-label">{item.label}</span>
           </Link>
         )
@@ -127,6 +127,7 @@ function NavProfile({
         onClick={onLogout}
         disabled={isLoggingOut}
       >
+        <LogOut className="nav-shell-logout-icon" aria-hidden="true" />
         {isLoggingOut ? 'Signing out...' : 'Logout'}
       </button>
     </div>
@@ -145,7 +146,7 @@ function NavShell({
     <div className="nav-shell">
       <aside className="nav-shell-sidebar">
         <div className="nav-shell-logo">
-          <span aria-hidden="true">🎟️</span> TicketFlow
+          <Ticket className="nav-shell-logo-icon" aria-hidden="true" /> TicketFlow
         </div>
 
         <nav className="nav-shell-nav">
@@ -161,7 +162,7 @@ function NavShell({
 
       <header className="nav-shell-topbar">
         <div className="nav-shell-logo">
-          <span aria-hidden="true">🎟️</span> TicketFlow
+          <Ticket className="nav-shell-logo-icon" aria-hidden="true" /> TicketFlow
         </div>
         <NavProfile
           user={user}
@@ -170,7 +171,10 @@ function NavShell({
         />
       </header>
 
-      <main className="nav-shell-content">{children}</main>
+      <main className="nav-shell-content">
+        {children}
+        <Footer />
+      </main>
 
       <nav className="nav-shell-bottomnav">
         <NavItemsList navItems={navItems} activeId={activeId} />

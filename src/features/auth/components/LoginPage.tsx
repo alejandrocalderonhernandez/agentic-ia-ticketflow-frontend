@@ -6,6 +6,7 @@
  * `useLoginForm`.
  */
 import { useState } from 'react'
+import { Mail, Lock, Eye, EyeOff, LogIn, UserPlus, KeyRound } from 'lucide-react'
 import { useLoginForm } from '../hooks/useLoginForm'
 import './LoginPage.css'
 
@@ -26,13 +27,16 @@ function LoginPage() {
         <form className="login-form" onSubmit={onSubmit} noValidate>
           <div className="login-field">
             <label htmlFor="email">Email</label>
-            <input
-              id="email"
-              type="email"
-              autoComplete="email"
-              aria-invalid={Boolean(errors.email)}
-              {...register('email')}
-            />
+            <div className="login-input-wrapper">
+              <Mail className="login-input-icon" aria-hidden="true" />
+              <input
+                id="email"
+                type="email"
+                autoComplete="email"
+                aria-invalid={Boolean(errors.email)}
+                {...register('email')}
+              />
+            </div>
             {errors.email && (
               <span className="login-field-error">{errors.email.message}</span>
             )}
@@ -41,13 +45,16 @@ function LoginPage() {
           <div className="login-field">
             <label htmlFor="password">Password</label>
             <div className="login-password-wrapper">
-              <input
-                id="password"
-                type={showPassword ? 'text' : 'password'}
-                autoComplete="current-password"
-                aria-invalid={Boolean(errors.password)}
-                {...register('password')}
-              />
+              <div className="login-input-wrapper">
+                <Lock className="login-input-icon" aria-hidden="true" />
+                <input
+                  id="password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="current-password"
+                  aria-invalid={Boolean(errors.password)}
+                  {...register('password')}
+                />
+              </div>
               <button
                 type="button"
                 className="login-password-toggle"
@@ -56,7 +63,11 @@ function LoginPage() {
                   showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'
                 }
               >
-                {showPassword ? 'Ocultar' : 'Mostrar'}
+                {showPassword ? (
+                  <EyeOff aria-hidden="true" />
+                ) : (
+                  <Eye aria-hidden="true" />
+                )}
               </button>
             </div>
             {errors.password && (
@@ -77,6 +88,7 @@ function LoginPage() {
             className="login-submit"
             disabled={isSubmitting}
           >
+            <LogIn aria-hidden="true" />
             {isSubmitting ? 'Signing in...' : 'Sign in'}
           </button>
         </form>
@@ -85,12 +97,12 @@ function LoginPage() {
 
         <div className="login-secondary-actions">
           <button type="button" className="login-disabled-action" disabled>
+            <UserPlus aria-hidden="true" />
             Create account
-            <span className="login-todo-badge">TODO</span>
           </button>
           <button type="button" className="login-disabled-link" disabled>
+            <KeyRound aria-hidden="true" />
             Forgot your password?
-            <span className="login-todo-badge">TODO</span>
           </button>
         </div>
       </div>

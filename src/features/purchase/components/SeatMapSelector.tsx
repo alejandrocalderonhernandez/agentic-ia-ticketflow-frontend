@@ -18,6 +18,7 @@
  * selección actual (fila, columna, zona, precio — SpecSeatMap.md §3).
  */
 import { useState } from 'react'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { usePurchase } from '../providers/PurchaseProvider'
 import { useSeatMap } from '../hooks/useSeatMap'
 import ArenaSeatMap from './ArenaSeatMap'
@@ -122,6 +123,7 @@ function SeatMapSelector({ onBack, onNext }: SeatMapSelectorProps) {
 
       <div className="purchase-step-actions">
         <button type="button" className="purchase-back-button" onClick={onBack}>
+          <ChevronLeft aria-hidden="true" />
           Back
         </button>
         <button
@@ -131,6 +133,7 @@ function SeatMapSelector({ onBack, onNext }: SeatMapSelectorProps) {
           onClick={onNext}
         >
           Next
+          <ChevronRight aria-hidden="true" />
         </button>
       </div>
     </section>

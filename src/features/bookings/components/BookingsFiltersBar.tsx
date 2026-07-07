@@ -7,6 +7,7 @@
  * resueltos por `useBookingsFilters` — no contiene regla de negocio propia
  * (debounce, reinicio de página, condición de "ambas fechas completas").
  */
+import { Search } from 'lucide-react'
 import type { BookingStatus } from '../../../api/endpoints/bookingsApi'
 
 interface BookingsFiltersBarProps {
@@ -32,14 +33,17 @@ function BookingsFiltersBar({
 }: BookingsFiltersBarProps) {
   return (
     <div className="bookings-filters">
-      <input
-        type="text"
-        className="bookings-filter-input"
-        placeholder="Buscar por evento"
-        value={eventNameDraft}
-        onChange={(event) => onEventNameChange(event.target.value)}
-        aria-label="Buscar por evento"
-      />
+      <div className="bookings-filter-search-wrapper">
+        <Search className="bookings-filter-search-icon" aria-hidden="true" />
+        <input
+          type="text"
+          className="bookings-filter-input bookings-filter-search-input"
+          placeholder="Buscar por evento"
+          value={eventNameDraft}
+          onChange={(event) => onEventNameChange(event.target.value)}
+          aria-label="Buscar por evento"
+        />
+      </div>
 
       <select
         className="bookings-filter-input"

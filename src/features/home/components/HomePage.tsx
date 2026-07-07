@@ -17,6 +17,7 @@
  * paralela, según CLAUDE.md.
  */
 import { Outlet } from 'react-router-dom'
+import { Ticket, ClipboardList, Search, Heart } from 'lucide-react'
 import { useAuth } from '../../../app/providers/AuthProvider'
 import { useLogout } from '../../auth/hooks/useLogout'
 import { useCurrentUserProfile } from '../hooks/useCurrentUserProfile'
@@ -31,13 +32,13 @@ import type { NavItem } from '../../../shared/layout/NavShell'
  * todavía (Context.md §9).
  */
 const NAV_ITEMS: NavItem[] = [
-  { id: '/buy', label: 'Buy tickets', icon: '🎫', to: '/buy' },
-  { id: '/bookings', label: 'My tickets', icon: '📋', to: '/bookings' },
+  { id: '/buy', label: 'Buy tickets', icon: Ticket, to: '/buy' },
+  { id: '/bookings', label: 'My tickets', icon: ClipboardList, to: '/bookings' },
   // TODO: Explore no tiene endpoint en el backend todavía (SpecLayout.md §2)
   {
     id: 'explore',
     label: 'Explore',
-    icon: '🔍',
+    icon: Search,
     disabled: true,
     badge: 'Soon',
   },
@@ -45,7 +46,7 @@ const NAV_ITEMS: NavItem[] = [
   {
     id: 'favorites',
     label: 'Favorites',
-    icon: '❤️',
+    icon: Heart,
     disabled: true,
     badge: 'Soon',
   },

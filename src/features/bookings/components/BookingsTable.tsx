@@ -7,6 +7,7 @@
  * — componente de UI puro, la mutación de cancelación vive en
  * `useCancelBooking`.
  */
+import { XCircle } from 'lucide-react'
 import type { Booking, BookingStatus } from '../../../api/endpoints/bookingsApi'
 
 interface BookingsTableProps {
@@ -64,6 +65,7 @@ function BookingsTable({ items, cancellingId, onCancelClick }: BookingsTableProp
                     disabled={isCancelling}
                     onClick={() => onCancelClick(booking)}
                   >
+                    <XCircle aria-hidden="true" />
                     {isCancelling ? 'Cancelando...' : 'Cancelar'}
                   </button>
                 )}

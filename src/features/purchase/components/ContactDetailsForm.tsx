@@ -5,6 +5,7 @@
  * `auth.user`, fallback a `GET /users/me`, validación de obligatoriedad,
  * mutación de `contactDetails`) vive en el hook `useContactDetailsForm`.
  */
+import { User, Mail, Phone, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useContactDetailsForm } from '../hooks/useContactDetailsForm'
 import './ContactDetailsForm.css'
 
@@ -27,12 +28,15 @@ function ContactDetailsForm({ onBack, onNext }: ContactDetailsFormProps) {
       <form onSubmit={onSubmit} noValidate>
         <div className="contact-field">
           <label htmlFor="name">First name</label>
-          <input
-            id="name"
-            autoComplete="given-name"
-            aria-invalid={Boolean(errors.name)}
-            {...register('name')}
-          />
+          <div className="contact-input-wrapper">
+            <User className="contact-input-icon" aria-hidden="true" />
+            <input
+              id="name"
+              autoComplete="given-name"
+              aria-invalid={Boolean(errors.name)}
+              {...register('name')}
+            />
+          </div>
           {errors.name && (
             <span className="contact-field-error">{errors.name.message}</span>
           )}
@@ -40,12 +44,15 @@ function ContactDetailsForm({ onBack, onNext }: ContactDetailsFormProps) {
 
         <div className="contact-field">
           <label htmlFor="lastname">Last name</label>
-          <input
-            id="lastname"
-            autoComplete="family-name"
-            aria-invalid={Boolean(errors.lastname)}
-            {...register('lastname')}
-          />
+          <div className="contact-input-wrapper">
+            <User className="contact-input-icon" aria-hidden="true" />
+            <input
+              id="lastname"
+              autoComplete="family-name"
+              aria-invalid={Boolean(errors.lastname)}
+              {...register('lastname')}
+            />
+          </div>
           {errors.lastname && (
             <span className="contact-field-error">
               {errors.lastname.message}
@@ -55,13 +62,16 @@ function ContactDetailsForm({ onBack, onNext }: ContactDetailsFormProps) {
 
         <div className="contact-field">
           <label htmlFor="email">Email</label>
-          <input
-            id="email"
-            type="email"
-            autoComplete="email"
-            aria-invalid={Boolean(errors.email)}
-            {...register('email')}
-          />
+          <div className="contact-input-wrapper">
+            <Mail className="contact-input-icon" aria-hidden="true" />
+            <input
+              id="email"
+              type="email"
+              autoComplete="email"
+              aria-invalid={Boolean(errors.email)}
+              {...register('email')}
+            />
+          </div>
           {errors.email && (
             <span className="contact-field-error">
               {errors.email.message}
@@ -71,13 +81,16 @@ function ContactDetailsForm({ onBack, onNext }: ContactDetailsFormProps) {
 
         <div className="contact-field">
           <label htmlFor="phone">Phone</label>
-          <input
-            id="phone"
-            type="tel"
-            autoComplete="tel"
-            aria-invalid={Boolean(errors.phone)}
-            {...register('phone')}
-          />
+          <div className="contact-input-wrapper">
+            <Phone className="contact-input-icon" aria-hidden="true" />
+            <input
+              id="phone"
+              type="tel"
+              autoComplete="tel"
+              aria-invalid={Boolean(errors.phone)}
+              {...register('phone')}
+            />
+          </div>
           {errors.phone && (
             <span className="contact-field-error">
               {errors.phone.message}
@@ -97,6 +110,7 @@ function ContactDetailsForm({ onBack, onNext }: ContactDetailsFormProps) {
             className="purchase-back-button"
             onClick={onBack}
           >
+            <ChevronLeft aria-hidden="true" />
             Back
           </button>
           <button
@@ -105,6 +119,7 @@ function ContactDetailsForm({ onBack, onNext }: ContactDetailsFormProps) {
             disabled={isSubmitting}
           >
             Next
+            <ChevronRight aria-hidden="true" />
           </button>
         </div>
       </form>

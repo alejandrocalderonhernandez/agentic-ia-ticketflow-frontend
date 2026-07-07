@@ -26,17 +26,33 @@
 }
 
 .contact-field input {
+  width: 100%;
   background-color: var(--color-bg-dark);
   border: var(--border-subtle);
   border-radius: var(--radius-input);
   color: var(--color-snow-1);
-  padding: 10px 12px;
+  padding: 10px 12px 10px 36px;
   font-size: 1rem;
 }
 
 .contact-field input:focus {
   outline: 2px solid var(--color-frost-3);
   outline-offset: 1px;
+}
+
+.contact-input-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.contact-input-icon {
+  position: absolute;
+  left: 10px;
+  width: 16px;
+  height: 16px;
+  color: var(--color-snow-1);
+  pointer-events: none;
 }
 
 .contact-field-error {

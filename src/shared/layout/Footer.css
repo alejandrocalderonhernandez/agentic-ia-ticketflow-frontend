@@ -1,0 +1,35 @@
+/**
+ * Estilos del Footer (FIX-2).
+ */
+.app-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 48px;
+  padding: 20px 0 8px;
+  border-top: var(--border-subtle);
+  color: var(--color-snow-1);
+  font-size: 0.8rem;
+}
+
+.app-footer-social {
+  display: flex;
+  gap: 12px;
+}
+
+.app-footer-social-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: var(--border-subtle);
+  color: var(--color-snow-2);
+  font-size: 0.7rem;
+  font-weight: 700;
+  cursor: not-allowed;
+  text-decoration: none;
+}

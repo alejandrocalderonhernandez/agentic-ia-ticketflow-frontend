@@ -1,7 +1,7 @@
 import axios from 'axios'
 import type { AxiosError, InternalAxiosRequestConfig } from 'axios'
 import { env } from '../config/env'
-import { showToastPlaceholder } from '../shared/components/toastPlaceholder'
+import { showToast } from '../shared/components/Toast'
 import { clearToken, getToken } from './tokenStorage'
 
 export { AUTH_TOKEN_STORAGE_KEY } from './tokenStorage'
@@ -42,8 +42,8 @@ httpClient.interceptors.request.use(attachAuthToken)
  * - 401: limpia el token y redirige a /login, EXCEPTO si la request que
  *   falló es `POST /auth/login` — ese 401 es INVALID_CREDENTIALS, un
  *   error de negocio que se propaga tal cual, sin clearToken ni redirect.
- * - 403: notifica al usuario que no tiene permiso (toast placeholder).
- * - 500: notifica un error inesperado (toast placeholder).
+ * - 403: notifica al usuario que no tiene permiso (toast, FIX-2).
+ * - 500: notifica un error inesperado (toast, FIX-2).
  * - 402 (pago) y el resto de los códigos se propagan para manejo local
  *   en el componente/hook que hizo la llamada (ej. PaymentForm).
  */
@@ -60,9 +60,9 @@ function handleResponseError(error: AxiosError): Promise<never> {
       window.location.href = '/login'
     }
   } else if (status === 403) {
-    showToastPlaceholder('No tienes permiso para realizar esta acción')
+    showToast.error('No tienes permiso para realizar esta acción')
   } else if (status === 500) {
-    showToastPlaceholder('Ocurrió un error inesperado. Intenta nuevamente.')
+    showToast.error('Ocurrió un error inesperado. Intenta nuevamente.')
   }
 
   return Promise.reject(error)

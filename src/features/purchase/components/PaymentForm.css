@@ -31,6 +31,10 @@
 
 .payment-method-option {
   flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   padding: 10px 16px;
   border-radius: var(--radius-input);
   border: var(--border-subtle);
@@ -39,6 +43,12 @@
   cursor: pointer;
   font-size: 0.9rem;
   font-weight: 600;
+}
+
+.payment-method-option svg,
+.payment-pay-button svg {
+  width: 16px;
+  height: 16px;
 }
 
 .payment-method-option-active {
@@ -73,17 +83,33 @@
 }
 
 .payment-field input {
+  width: 100%;
   background-color: var(--color-bg-dark);
   border: var(--border-subtle);
   border-radius: var(--radius-input);
   color: var(--color-snow-1);
-  padding: 10px 12px;
+  padding: 10px 12px 10px 36px;
   font-size: 1rem;
 }
 
 .payment-field input:focus {
   outline: 2px solid var(--color-frost-3);
   outline-offset: 1px;
+}
+
+.payment-input-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.payment-input-icon {
+  position: absolute;
+  left: 10px;
+  width: 16px;
+  height: 16px;
+  color: var(--color-snow-1);
+  pointer-events: none;
 }
 
 .payment-field-error {

@@ -9,6 +9,7 @@
  * negocio). La llamada a `PATCH /bookings/:id/cancel` vive en
  * `useCancelBooking`.
  */
+import { XCircle, Undo2 } from 'lucide-react'
 import type { Booking } from '../../../api/endpoints/bookingsApi'
 import './CancelBookingModal.css'
 
@@ -45,6 +46,7 @@ function CancelBookingModal({ booking, onConfirm, onDismiss }: CancelBookingModa
             className="bookings-modal-secondary-button"
             onClick={onDismiss}
           >
+            <Undo2 aria-hidden="true" />
             No, volver
           </button>
           <button
@@ -52,6 +54,7 @@ function CancelBookingModal({ booking, onConfirm, onDismiss }: CancelBookingModa
             className="bookings-cancel-button"
             onClick={onConfirm}
           >
+            <XCircle aria-hidden="true" />
             Sí, cancelar
           </button>
         </div>

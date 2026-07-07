@@ -8,6 +8,7 @@
  * negocio propia. El botón Next permanece deshabilitado hasta que
  * `selectedEvent` no sea nulo (guarda de salida del Paso 1).
  */
+import { ChevronRight } from 'lucide-react'
 import { usePurchase } from '../providers/PurchaseProvider'
 import { useEventSelector } from '../hooks/useEventSelector'
 import EventsPagination from './EventsPagination'
@@ -90,6 +91,7 @@ function EventSelector({ onNext }: EventSelectorProps) {
           onClick={onNext}
         >
           Next
+          <ChevronRight aria-hidden="true" />
         </button>
       </div>
     </section>

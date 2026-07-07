@@ -8,6 +8,7 @@
  * tickets" y reinicio del slice en "Buy another") vive en
  * `useConfirmationStep`.
  */
+import { Ticket, RefreshCw } from 'lucide-react'
 import { useConfirmationStep } from '../hooks/useConfirmationStep'
 import './ConfirmationStep.css'
 
@@ -61,6 +62,7 @@ function ConfirmationStep({ onBuyAnother }: ConfirmationStepProps) {
           className="purchase-back-button"
           onClick={handleViewTickets}
         >
+          <Ticket aria-hidden="true" />
           View my tickets
         </button>
         <button
@@ -68,6 +70,7 @@ function ConfirmationStep({ onBuyAnother }: ConfirmationStepProps) {
           className="purchase-next-button"
           onClick={handleBuyAnother}
         >
+          <RefreshCw aria-hidden="true" />
           Buy another
         </button>
       </div>

@@ -9,6 +9,14 @@
  * `usePaymentForm`. Este componente solo decide qué formulario renderizar
  * según el método elegido y refleja el estado de `isProcessing`/error.
  */
+import {
+  CreditCard,
+  Calendar,
+  Lock,
+  User,
+  Wallet,
+  ChevronLeft,
+} from 'lucide-react'
 import { usePaymentForm } from '../hooks/usePaymentForm'
 import type { PaymentMethod } from '../../../api/endpoints/paymentApi'
 import './PaymentForm.css'
@@ -25,9 +33,7 @@ function PaymentForm({ onBack, onPaid }: PaymentFormProps) {
     register,
     errors,
     cardNumberField,
-    expirationDateField,
     handleCardNumberChange,
-    handleExpirationDateChange,
     onSubmitCard,
     payWithPaypal,
     isProcessing,
@@ -62,6 +68,7 @@ function PaymentForm({ onBack, onPaid }: PaymentFormProps) {
               disabled={isProcessing}
               onClick={() => handleMethodChange('card')}
             >
+              <CreditCard aria-hidden="true" />
               Credit card
             </button>
             <button
@@ -76,6 +83,7 @@ function PaymentForm({ onBack, onPaid }: PaymentFormProps) {
               disabled={isProcessing}
               onClick={() => handleMethodChange('paypal')}
             >
+              <Wallet aria-hidden="true" />
               PayPal
             </button>
           </div>
@@ -84,15 +92,18 @@ function PaymentForm({ onBack, onPaid }: PaymentFormProps) {
             <form onSubmit={onSubmitCard} noValidate>
               <div className="payment-field">
                 <label htmlFor="cardNumber">Card number</label>
-                <input
-                  id="cardNumber"
-                  inputMode="numeric"
-                  placeholder="XXXX XXXX XXXX XXXX"
-                  maxLength={19}
-                  aria-invalid={Boolean(errors.cardNumber)}
-                  {...cardNumberField}
-                  onChange={handleCardNumberChange}
-                />
+                <div className="payment-input-wrapper">
+                  <CreditCard className="payment-input-icon" aria-hidden="true" />
+                  <input
+                    id="cardNumber"
+                    inputMode="numeric"
+                    placeholder="XXXX XXXX XXXX XXXX"
+                    maxLength={19}
+                    aria-invalid={Boolean(errors.cardNumber)}
+                    {...cardNumberField}
+                    onChange={handleCardNumberChange}
+                  />
+                </div>
                 {errors.cardNumber && (
                   <span className="payment-field-error">
                     {errors.cardNumber.message}
@@ -103,15 +114,15 @@ function PaymentForm({ onBack, onPaid }: PaymentFormProps) {
               <div className="payment-field-row">
                 <div className="payment-field">
                   <label htmlFor="expirationDate">Expiration date</label>
-                  <input
-                    id="expirationDate"
-                    inputMode="numeric"
-                    placeholder="MM/YY"
-                    maxLength={5}
-                    aria-invalid={Boolean(errors.expirationDate)}
-                    {...expirationDateField}
-                    onChange={handleExpirationDateChange}
-                  />
+                  <div className="payment-input-wrapper">
+                    <Calendar className="payment-input-icon" aria-hidden="true" />
+                    <input
+                      id="expirationDate"
+                      type="month"
+                      aria-invalid={Boolean(errors.expirationDate)}
+                      {...register('expirationDate')}
+                    />
+                  </div>
                   {errors.expirationDate && (
                     <span className="payment-field-error">
                       {errors.expirationDate.message}
@@ -121,14 +132,17 @@ function PaymentForm({ onBack, onPaid }: PaymentFormProps) {
 
                 <div className="payment-field">
                   <label htmlFor="cvv">CVV</label>
-                  <input
-                    id="cvv"
-                    inputMode="numeric"
-                    placeholder="123"
-                    maxLength={3}
-                    aria-invalid={Boolean(errors.cvv)}
-                    {...register('cvv')}
-                  />
+                  <div className="payment-input-wrapper">
+                    <Lock className="payment-input-icon" aria-hidden="true" />
+                    <input
+                      id="cvv"
+                      inputMode="numeric"
+                      placeholder="123"
+                      maxLength={3}
+                      aria-invalid={Boolean(errors.cvv)}
+                      {...register('cvv')}
+                    />
+                  </div>
                   {errors.cvv && (
                     <span className="payment-field-error">
                       {errors.cvv.message}
@@ -139,12 +153,16 @@ function PaymentForm({ onBack, onPaid }: PaymentFormProps) {
 
               <div className="payment-field">
                 <label htmlFor="cardholderName">Cardholder name</label>
-                <input
-                  id="cardholderName"
-                  autoComplete="cc-name"
-                  aria-invalid={Boolean(errors.cardholderName)}
-                  {...register('cardholderName')}
-                />
+                <div className="payment-input-wrapper">
+                  <User className="payment-input-icon" aria-hidden="true" />
+                  <input
+                    id="cardholderName"
+                    autoComplete="cc-name"
+                    placeholder="Nombre y apellido"
+                    aria-invalid={Boolean(errors.cardholderName)}
+                    {...register('cardholderName')}
+                  />
+                </div>
                 {errors.cardholderName && (
                   <span className="payment-field-error">
                     {errors.cardholderName.message}
@@ -165,6 +183,7 @@ function PaymentForm({ onBack, onPaid }: PaymentFormProps) {
                   onClick={onBack}
                   disabled={isProcessing}
                 >
+                  <ChevronLeft aria-hidden="true" />
                   Back
                 </button>
                 <button
@@ -179,7 +198,10 @@ function PaymentForm({ onBack, onPaid }: PaymentFormProps) {
                       aria-label="Procesando pago"
                     />
                   ) : (
-                    'Pay'
+                    <>
+                      <CreditCard aria-hidden="true" />
+                      Pay
+                    </>
                   )}
                 </button>
               </div>
@@ -189,7 +211,8 @@ function PaymentForm({ onBack, onPaid }: PaymentFormProps) {
           {method === 'paypal' && (
             <div className="payment-paypal">
               <p className="payment-paypal-hint">
-                Serás redirigido a PayPal para completar tu pago (simulado).
+                Serás redirigido a PayPal (paypal.com, en una pestaña nueva) para
+                completar tu pago (simulado).
               </p>
 
               {errorMessage && (
@@ -205,6 +228,7 @@ function PaymentForm({ onBack, onPaid }: PaymentFormProps) {
                   onClick={onBack}
                   disabled={isProcessing}
                 >
+                  <ChevronLeft aria-hidden="true" />
                   Back
                 </button>
                 <button
@@ -220,7 +244,10 @@ function PaymentForm({ onBack, onPaid }: PaymentFormProps) {
                       aria-label="Procesando pago"
                     />
                   ) : (
-                    'Pay with PayPal'
+                    <>
+                      <Wallet aria-hidden="true" />
+                      Pay with PayPal
+                    </>
                   )}
                 </button>
               </div>
