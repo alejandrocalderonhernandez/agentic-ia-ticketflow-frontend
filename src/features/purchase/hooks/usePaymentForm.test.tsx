@@ -1,14 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { Mock } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
-import {
-  usePaymentForm,
-  formatCardNumber,
-  formatExpirationDate,
-} from './usePaymentForm'
+import { usePaymentForm, formatCardNumber } from './usePaymentForm'
 import { usePurchase } from '../providers/PurchaseProvider'
 import { processPayment } from '../../../api/endpoints/paymentApi'
 import { createBooking } from '../../../api/endpoints/bookingsApi'
+import { showToast } from '../../../shared/components/Toast'
 import type { Event } from '../../../api/endpoints/eventsApi'
 import type { ContactDetails } from '../../../schemas/user.schema'
 import type { SelectedSeat } from '../providers/PurchaseProvider'
@@ -31,6 +28,14 @@ vi.mock('../../../api/endpoints/bookingsApi', () => ({
 
 vi.mock('../providers/PurchaseProvider', () => ({
   usePurchase: vi.fn(),
+}))
+
+/**
+ * showToast (FIX-2, sobre react-hot-toast) se mockea por completo: el hook
+ * nunca debe disparar un toast real durante el test.
+ */
+vi.mock('../../../shared/components/Toast', () => ({
+  showToast: { success: vi.fn(), error: vi.fn() },
 }))
 
 const mockEvent: Event = {
@@ -100,8 +105,9 @@ function errorWithResponse(status: number, data: unknown) {
 /**
  * Harness mínimo: conecta `register`/`onSubmitCard`/`payWithPaypal` a
  * elementos reales del DOM, replicando el wiring exacto de
- * `PaymentForm.tsx` (spread de `cardNumberField`/`expirationDateField`
- * seguido del `onChange` con máscara), sin repetir su markup completo.
+ * `PaymentForm.tsx` (spread de `cardNumberField` seguido del `onChange` con
+ * máscara; `expirationDate` como `<input type="month">` nativo, sin
+ * wrapper de autoformateo, FIX-2), sin repetir su markup completo.
  */
 function PaymentFormHarness({ onPaid }: { onPaid: () => void }) {
   const {
@@ -110,9 +116,7 @@ function PaymentFormHarness({ onPaid }: { onPaid: () => void }) {
     register,
     errors,
     cardNumberField,
-    expirationDateField,
     handleCardNumberChange,
-    handleExpirationDateChange,
     onSubmitCard,
     payWithPaypal,
     isProcessing,
@@ -139,8 +143,8 @@ function PaymentFormHarness({ onPaid }: { onPaid: () => void }) {
           {errors.cardNumber && <span>{errors.cardNumber.message}</span>}
           <input
             aria-label="expirationDate"
-            {...expirationDateField}
-            onChange={handleExpirationDateChange}
+            type="month"
+            {...register('expirationDate')}
           />
           {errors.expirationDate && (
             <span>{errors.expirationDate.message}</span>
@@ -180,7 +184,7 @@ function fillValidCardForm() {
     target: { value: '4111111111111111' },
   })
   fireEvent.change(screen.getByLabelText('expirationDate'), {
-    target: { value: '1229' },
+    target: { value: '2029-12' },
   })
   fireEvent.change(screen.getByLabelText('cvv'), { target: { value: '123' } })
   fireEvent.change(screen.getByLabelText('cardholderName'), {
@@ -209,6 +213,10 @@ function setupPurchaseMock(
 describe('usePaymentForm', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    // `payWithPaypal` siempre invoca `window.open` (FIX-2) — se mockea
+    // globalmente para no navegar de verdad ni ensuciar la consola con el
+    // "Not implemented" de jsdom en los tests que no verifican este detalle.
+    vi.spyOn(window, 'open').mockImplementation(() => null)
   })
 
   describe('formatCardNumber (autoformateo XXXX XXXX XXXX XXXX)', () => {
@@ -253,35 +261,6 @@ describe('usePaymentForm', () => {
     })
   })
 
-  describe('formatExpirationDate (autoformateo MM/YY)', () => {
-    it('debería devolver solo los dígitos cuando hay 2 o menos', () => {
-      // Given/When: se ingresan 2 dígitos (mes)
-      expect(formatExpirationDate('12')).toBe('12')
-      expect(formatExpirationDate('1')).toBe('1')
-    })
-
-    it('debería insertar "/" después del segundo dígito cuando hay más de 2', () => {
-      // Given/When: se ingresan mes y año
-      const result = formatExpirationDate('1229')
-
-      // Then: queda formateado como MM/YY
-      expect(result).toBe('12/29')
-    })
-
-    it('debería ignorar caracteres no numéricos y truncar a 4 dígitos', () => {
-      // Given/When: el valor crudo incluye letras y más de 4 dígitos
-      const result = formatExpirationDate('12/2999x')
-
-      // Then: se conservan únicamente los primeros 4 dígitos, ya formateados
-      expect(result).toBe('12/29')
-    })
-
-    it('debería devolver cadena vacía cuando no hay dígitos', () => {
-      // Given/When: el valor crudo no contiene dígitos
-      expect(formatExpirationDate('')).toBe('')
-    })
-  })
-
   describe('happy path — tarjeta', () => {
     it('debería aprobar el pago con tarjeta, crear el booking, guardar paymentResult y avanzar al Paso 5', async () => {
       // Given: los 3 pasos previos ya completos y ambas llamadas HTTP resuelven con éxito
@@ -315,6 +294,12 @@ describe('usePaymentForm', () => {
       expect(setPaymentResultMock).toHaveBeenCalledWith(mockBooking)
       expect(onPaid).toHaveBeenCalledTimes(1)
       expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+
+      // Then: se notifica el éxito del pago vía showToast.success (FIX-2)
+      expect(showToast.success).toHaveBeenCalledWith(
+        '¡Pago aprobado! Tu reservación fue creada.',
+      )
+      expect(showToast.error).not.toHaveBeenCalled()
     })
   })
 
@@ -352,6 +337,30 @@ describe('usePaymentForm', () => {
       })
       expect(setPaymentResultMock).toHaveBeenCalledWith(paypalBooking)
       expect(onPaid).toHaveBeenCalledTimes(1)
+      expect(showToast.success).toHaveBeenCalledWith(
+        '¡Pago aprobado! Tu reservación fue creada.',
+      )
+    })
+  })
+
+  describe('payWithPaypal — redirect simbólico a PayPal (FIX-2)', () => {
+    it('debería abrir https://www.paypal.com en una pestaña nueva al hacer click en "Pay with PayPal"', async () => {
+      // Given: método PayPal, con window.open espiado (beforeEach) sin abrir una pestaña real
+      setupPurchaseMock()
+      ;(processPayment as Mock).mockResolvedValue(mockPaymentResponse)
+      ;(createBooking as Mock).mockResolvedValue(mockBooking)
+      renderHarness()
+
+      // When: se selecciona PayPal y se hace click en pagar
+      fireEvent.click(screen.getByRole('button', { name: 'paypal' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Pay with PayPal' }))
+
+      // Then: se abre PayPal en una pestaña nueva, sin exponer un opener (noopener,noreferrer)
+      expect(window.open).toHaveBeenCalledWith(
+        'https://www.paypal.com',
+        '_blank',
+        'noopener,noreferrer',
+      )
     })
   })
 
@@ -464,7 +473,7 @@ describe('usePaymentForm', () => {
       expect(screen.getByLabelText('cardNumber')).toHaveValue(
         '4111 1111 1111 1111',
       )
-      expect(screen.getByLabelText('expirationDate')).toHaveValue('12/29')
+      expect(screen.getByLabelText('expirationDate')).toHaveValue('2029-12')
       expect(screen.getByLabelText('cvv')).toHaveValue('123')
       expect(screen.getByLabelText('cardholderName')).toHaveValue(
         'Sofía Hernández',
@@ -472,6 +481,11 @@ describe('usePaymentForm', () => {
 
       // Then: no se llama a POST /bookings tras un pago rechazado
       expect(createBooking).not.toHaveBeenCalled()
+
+      // Then: se notifica el rechazo vía showToast.error (FIX-2) con el mensaje exacto
+      expect(showToast.error).toHaveBeenCalledWith(
+        'Tu pago fue rechazado. Intenta nuevamente.',
+      )
     })
   })
 
@@ -499,6 +513,11 @@ describe('usePaymentForm', () => {
         )
       })
       expect(screen.getByRole('button', { name: 'Pay' })).toBeEnabled()
+
+      // Then: se notifica el mismo mensaje vía showToast.error (FIX-2)
+      expect(showToast.error).toHaveBeenCalledWith(
+        'El asiento sea-002 ya fue reservado por otro usuario.',
+      )
     })
 
     it('debería usar el mensaje de fallback cuando el 409 no trae message en el body', async () => {
@@ -520,6 +539,9 @@ describe('usePaymentForm', () => {
           'El asiento seleccionado ya no está disponible.',
         )
       })
+      expect(showToast.error).toHaveBeenCalledWith(
+        'El asiento seleccionado ya no está disponible.',
+      )
     })
   })
 
@@ -543,6 +565,11 @@ describe('usePaymentForm', () => {
         )
       })
       expect(screen.getByRole('button', { name: 'Pay' })).toBeEnabled()
+
+      // Then: se notifica el error genérico vía showToast.error (FIX-2)
+      expect(showToast.error).toHaveBeenCalledWith(
+        'Ocurrió un error al procesar tu pago. Intenta nuevamente.',
+      )
     })
 
     it('debería mostrar el mensaje genérico ante un error de red sin respuesta del servidor', async () => {

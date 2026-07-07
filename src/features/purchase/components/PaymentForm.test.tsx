@@ -43,9 +43,7 @@ function setupHookMock(
     register: registerField,
     errors: {},
     cardNumberField: registerField('cardNumber'),
-    expirationDateField: registerField('expirationDate'),
     handleCardNumberChange: vi.fn(),
-    handleExpirationDateChange: vi.fn(),
     onSubmitCard: vi.fn((event?: { preventDefault?: () => void }) => {
       event?.preventDefault?.()
     }),
@@ -77,6 +75,20 @@ describe('PaymentForm', () => {
     expect(
       screen.queryByRole('button', { name: 'Pay with PayPal' }),
     ).not.toBeInTheDocument()
+  })
+
+  it('debería renderizar el input de expiration date como un date picker nativo (type="month", FIX-2)', () => {
+    // Given: el hook reporta method 'card'
+    setupHookMock({ method: 'card' })
+
+    // When: se renderiza PaymentForm
+    render(<PaymentForm onBack={vi.fn()} onPaid={vi.fn()} />)
+
+    // Then: el input nativo usa type="month" (ya no es texto con máscara MM/YY)
+    expect(screen.getByLabelText('Expiration date')).toHaveAttribute(
+      'type',
+      'month',
+    )
   })
 
   it('debería renderizar el botón de PayPal cuando method es "paypal"', () => {

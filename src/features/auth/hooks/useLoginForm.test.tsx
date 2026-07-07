@@ -6,6 +6,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { useLoginForm } from './useLoginForm'
 import { login } from '../../../api/endpoints/authApi'
 import { saveToken } from '../../../api/tokenStorage'
+import { showToast } from '../../../shared/components/Toast'
 
 /**
  * useNavigate se mockea (manteniendo el resto de react-router-dom real, en
@@ -32,6 +33,14 @@ vi.mock('../../../api/endpoints/authApi', () => ({
 
 vi.mock('../../../api/tokenStorage', () => ({
   saveToken: vi.fn(),
+}))
+
+/**
+ * showToast (FIX-2, sobre react-hot-toast) se mockea por completo: el hook
+ * nunca debe disparar un toast real durante el test.
+ */
+vi.mock('../../../shared/components/Toast', () => ({
+  showToast: { success: vi.fn(), error: vi.fn() },
 }))
 
 function wrapper({ children }: { children: ReactNode }) {
@@ -96,6 +105,7 @@ describe('useLoginForm', () => {
       expect(login).not.toHaveBeenCalled()
       expect(navigateMock).not.toHaveBeenCalled()
       expect(saveToken).not.toHaveBeenCalled()
+      expect(showToast.error).not.toHaveBeenCalled()
     })
 
     it('no debería llamar a login cuando el email está presente pero el password está vacío', async () => {
@@ -225,6 +235,9 @@ describe('useLoginForm', () => {
       })
       expect(navigateMock).not.toHaveBeenCalled()
       expect(saveToken).not.toHaveBeenCalled()
+
+      // Then: se notifica el mismo mensaje vía showToast.error (FIX-2)
+      expect(showToast.error).toHaveBeenCalledWith('Email o password inválidos')
     })
   })
 
@@ -249,6 +262,11 @@ describe('useLoginForm', () => {
         )
       })
       expect(navigateMock).not.toHaveBeenCalled()
+
+      // Then: se notifica el mismo mensaje vía showToast.error (FIX-2)
+      expect(showToast.error).toHaveBeenCalledWith(
+        'email and password are required',
+      )
     })
 
     it('debería mostrar el mensaje default cuando el backend responde 400 sin mensaje en el payload', async () => {
@@ -302,6 +320,11 @@ describe('useLoginForm', () => {
         )
       })
       expect(navigateMock).not.toHaveBeenCalled()
+
+      // Then: se notifica el mensaje default vía showToast.error (FIX-2)
+      expect(showToast.error).toHaveBeenCalledWith(
+        'No se pudo iniciar sesión. Intenta nuevamente.',
+      )
     })
 
     it('debería mostrar el mensaje default cuando ocurre un error de red sin status (sin response)', async () => {

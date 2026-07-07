@@ -10,6 +10,7 @@ import {
 import { useBookings, BookingsProvider } from '../providers/BookingsProvider'
 import { cancelBooking } from '../../../api/endpoints/bookingsApi'
 import type { Booking, CancelBookingResponse } from '../../../api/endpoints/bookingsApi'
+import { showToast } from '../../../shared/components/Toast'
 
 /**
  * cancelBooking (PATCH /bookings/:id/cancel) se mockea por completo: el
@@ -18,6 +19,14 @@ import type { Booking, CancelBookingResponse } from '../../../api/endpoints/book
  */
 vi.mock('../../../api/endpoints/bookingsApi', () => ({
   cancelBooking: vi.fn(),
+}))
+
+/**
+ * showToast (FIX-2, sobre react-hot-toast) se mockea por completo: el hook
+ * nunca debe disparar un toast real durante el test.
+ */
+vi.mock('../../../shared/components/Toast', () => ({
+  showToast: { success: vi.fn(), error: vi.fn() },
 }))
 
 const mockBooking: Booking = {
@@ -106,6 +115,12 @@ describe('useCancelBooking', () => {
       expect(result.current.cancelHook.errorMessage).toBeNull()
       expect(result.current.cancelHook.cancellingId).toBeNull()
       expect(refetchMock).not.toHaveBeenCalled()
+
+      // Then: se notifica el éxito vía showToast.success (FIX-2)
+      expect(showToast.success).toHaveBeenCalledWith(
+        'Reservación cancelada correctamente.',
+      )
+      expect(showToast.error).not.toHaveBeenCalled()
     })
 
     it('debería exponer cancellingId con el id del booking mientras la petición está en curso, y limpiarlo al finalizar', async () => {
@@ -170,6 +185,10 @@ describe('useCancelBooking', () => {
       // Then: no se aplicó ninguna mutación optimista local sobre el ítem
       expect(result.current.bookings.items).toEqual([mockBooking])
       expect(result.current.cancelHook.cancellingId).toBeNull()
+
+      // Then: se notifica el mismo mensaje vía showToast.error (FIX-2)
+      expect(showToast.error).toHaveBeenCalledWith(INVALID_TRANSITION_MESSAGE)
+      expect(showToast.success).not.toHaveBeenCalled()
     })
   })
 
@@ -196,6 +215,9 @@ describe('useCancelBooking', () => {
       expect(result.current.cancelHook.errorMessage).toBe(BOOKING_NOT_FOUND_MESSAGE)
       expect(refetchMock).toHaveBeenCalledTimes(1)
       expect(result.current.bookings.items).toEqual([mockBooking])
+
+      // Then: se notifica el mismo mensaje vía showToast.error (FIX-2)
+      expect(showToast.error).toHaveBeenCalledWith(BOOKING_NOT_FOUND_MESSAGE)
     })
   })
 
@@ -219,6 +241,10 @@ describe('useCancelBooking', () => {
       expect(result.current.cancelHook.errorMessage).toBeNull()
       expect(refetchMock).not.toHaveBeenCalled()
       expect(result.current.cancelHook.cancellingId).toBeNull()
+
+      // Then: tampoco se dispara ningún toast propio de este hook (401/403/500 los cubre el interceptor global)
+      expect(showToast.error).not.toHaveBeenCalled()
+      expect(showToast.success).not.toHaveBeenCalled()
     })
   })
 

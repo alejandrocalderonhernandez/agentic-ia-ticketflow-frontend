@@ -5,14 +5,28 @@ import NavShell from './NavShell'
 import type { NavItem } from './NavShell'
 import type { CurrentUser } from '../../api/endpoints/usersApi'
 
+/**
+ * `NavItem.icon` pasó de `string` (emoji) a `LucideIcon` (FIX-2) — se usa un
+ * componente funcional simple como stand-in de un ícono real de
+ * `lucide-react`, ya que NavShell solo lo renderiza como componente. Se
+ * castea a `NavItem['icon']` porque `LucideIcon` es, en realidad, un
+ * `ForwardRefExoticComponent` — un detalle de tipado de la librería que no
+ * afecta el render en jsdom.
+ */
+function MockIcon() {
+  return <svg data-testid="mock-icon" aria-hidden="true" />
+}
+
+const MockIconAsLucideIcon = MockIcon as unknown as NavItem['icon']
+
 const NAV_ITEMS: NavItem[] = [
-  { id: '/buy', label: 'Buy tickets', icon: '🎫', to: '/buy' },
-  { id: '/bookings', label: 'My tickets', icon: '📋', to: '/bookings' },
-  { id: 'explore', label: 'Explore', icon: '🔍', disabled: true, badge: 'Soon' },
+  { id: '/buy', label: 'Buy tickets', icon: MockIconAsLucideIcon, to: '/buy' },
+  { id: '/bookings', label: 'My tickets', icon: MockIconAsLucideIcon, to: '/bookings' },
+  { id: 'explore', label: 'Explore', icon: MockIconAsLucideIcon, disabled: true, badge: 'Soon' },
   {
     id: 'favorites',
     label: 'Favorites',
-    icon: '❤️',
+    icon: MockIconAsLucideIcon,
     disabled: true,
     badge: 'Soon',
   },

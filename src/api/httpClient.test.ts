@@ -1,8 +1,17 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import axios, { AxiosHeaders } from 'axios'
 import type { AxiosError, InternalAxiosRequestConfig } from 'axios'
-import * as toastModule from '../shared/components/toastPlaceholder'
+import { showToast } from '../shared/components/Toast'
 import { httpClient, AUTH_TOKEN_STORAGE_KEY } from './httpClient'
+
+/**
+ * `showToast` (FIX-2, sobre `react-hot-toast`) se mockea por completo: el
+ * interceptor de response no debe disparar un toast real (ni depender de
+ * `<AppToaster />` montado) durante el test.
+ */
+vi.mock('../shared/components/Toast', () => ({
+  showToast: { error: vi.fn(), success: vi.fn() },
+}))
 
 /**
  * Los interceptores `attachAuthToken` y `handleResponseError` no se exportan
@@ -155,6 +164,7 @@ describe('handleResponseError (interceptor de response)', () => {
 
   beforeEach(() => {
     localStorage.clear()
+    vi.clearAllMocks()
     // Given (compartido): se reemplaza window.location para poder aserir la redirección sin navegar realmente
     Object.defineProperty(window, 'location', {
       configurable: true,
@@ -188,54 +198,50 @@ describe('handleResponseError (interceptor de response)', () => {
   it('debería mostrar un toast de "sin permiso" cuando la respuesta es 403, sin tocar el token', async () => {
     // Given: un token existente y un error 403
     localStorage.setItem(AUTH_TOKEN_STORAGE_KEY, 'token-valido')
-    const toastSpy = vi.spyOn(toastModule, 'showToastPlaceholder').mockImplementation(() => undefined)
     const error = buildAxiosErrorWithStatus(403)
 
     // When: el interceptor de response maneja el error
     await expect(responseErrorInterceptor(error)).rejects.toBe(error)
 
-    // Then: se notifica mediante el toast placeholder y el token permanece intacto
-    expect(toastSpy).toHaveBeenCalledWith('No tienes permiso para realizar esta acción')
+    // Then: se notifica mediante showToast.error (FIX-2) y el token permanece intacto
+    expect(showToast.error).toHaveBeenCalledWith('No tienes permiso para realizar esta acción')
     expect(localStorage.getItem(AUTH_TOKEN_STORAGE_KEY)).toBe('token-valido')
   })
 
   it('debería mostrar un toast de error inesperado cuando la respuesta es 500', async () => {
     // Given: un error 500 del backend
-    const toastSpy = vi.spyOn(toastModule, 'showToastPlaceholder').mockImplementation(() => undefined)
     const error = buildAxiosErrorWithStatus(500)
 
     // When: el interceptor de response maneja el error
     await expect(responseErrorInterceptor(error)).rejects.toBe(error)
 
-    // Then: se notifica el error inesperado vía toast
-    expect(toastSpy).toHaveBeenCalledWith('Ocurrió un error inesperado. Intenta nuevamente.')
+    // Then: se notifica el error inesperado vía showToast.error (FIX-2)
+    expect(showToast.error).toHaveBeenCalledWith('Ocurrió un error inesperado. Intenta nuevamente.')
   })
 
   it('debería propagar el error sin tocar localStorage ni mostrar toast cuando el status es 402 (pago)', async () => {
     // Given: un error 402 (pago rechazado), manejado localmente por PaymentForm
     localStorage.setItem(AUTH_TOKEN_STORAGE_KEY, 'token-valido')
-    const toastSpy = vi.spyOn(toastModule, 'showToastPlaceholder').mockImplementation(() => undefined)
     const error = buildAxiosErrorWithStatus(402)
 
     // When: el interceptor de response maneja el error
     await expect(responseErrorInterceptor(error)).rejects.toBe(error)
 
     // Then: no hay side-effects — el error simplemente se propaga
-    expect(toastSpy).not.toHaveBeenCalled()
+    expect(showToast.error).not.toHaveBeenCalled()
     expect(localStorage.getItem(AUTH_TOKEN_STORAGE_KEY)).toBe('token-valido')
     expect(window.location.href).toBe('http://localhost:5173/home')
   })
 
   it('debería propagar el error sin side-effects cuando no hay respuesta del servidor (error de red)', async () => {
     // Given: un error de Axios sin response (timeout / network error)
-    const toastSpy = vi.spyOn(toastModule, 'showToastPlaceholder').mockImplementation(() => undefined)
     const error = buildAxiosErrorWithStatus(undefined)
 
     // When: el interceptor de response maneja el error
     await expect(responseErrorInterceptor(error)).rejects.toBe(error)
 
     // Then: no se dispara ningún side-effect de status conocido
-    expect(toastSpy).not.toHaveBeenCalled()
+    expect(showToast.error).not.toHaveBeenCalled()
     expect(window.location.href).toBe('http://localhost:5173/home')
   })
 

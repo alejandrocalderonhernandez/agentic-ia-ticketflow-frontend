@@ -455,7 +455,7 @@ describe('PurchaseStepper', () => {
       target: { value: '4111111111111111' },
     })
     fireEvent.change(within(step4).getByLabelText('Expiration date'), {
-      target: { value: '1229' },
+      target: { value: '2029-12' },
     })
     fireEvent.change(within(step4).getByLabelText('CVV'), {
       target: { value: '123' },
@@ -490,7 +490,7 @@ describe('PurchaseStepper', () => {
       target: { value: '4111111111111111' },
     })
     fireEvent.change(within(step4).getByLabelText('Expiration date'), {
-      target: { value: '1229' },
+      target: { value: '2029-12' },
     })
     fireEvent.change(within(step4).getByLabelText('CVV'), {
       target: { value: '123' },
