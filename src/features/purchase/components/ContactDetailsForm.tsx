@@ -115,7 +115,7 @@ function ContactDetailsForm({ onBack, onNext }: ContactDetailsFormProps) {
           </button>
           <button
             type="submit"
-            className="purchase-next-button"
+            className="purchase-next-button btn-primary"
             disabled={isSubmitting}
           >
             Next

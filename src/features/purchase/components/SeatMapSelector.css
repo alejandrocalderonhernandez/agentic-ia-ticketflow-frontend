@@ -29,7 +29,10 @@
   display: flex;
   justify-content: center;
   padding: 16px;
-  background-color: var(--color-bg-medium);
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border);
   border-radius: var(--radius-card);
   overflow-x: auto;
 }
@@ -67,6 +70,8 @@
 .seat-map-seat-selected {
   fill: var(--color-aurora-orange);
   background-color: var(--color-aurora-orange);
+  filter: drop-shadow(0 0 3px var(--color-aurora-orange))
+    drop-shadow(0 0 8px rgba(208, 135, 112, 0.6));
 }
 
 /* Arena (SVG). */
@@ -114,14 +119,31 @@
   height: 22px;
 }
 
-/* Popover del asiento (SpecSeatMap.md §3). */
+/* Popover del asiento (SpecSeatMap.md §3; SpecUI.md §4). */
 .seat-map-popover {
   min-height: 76px;
   margin-top: 16px;
   padding: 12px 16px;
-  background-color: var(--color-bg-medium);
-  border: var(--border-subtle);
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border);
   border-radius: var(--radius-card);
+}
+
+.seat-map-popover-content {
+  animation: seat-map-popover-in 200ms ease-out both;
+}
+
+@keyframes seat-map-popover-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .seat-map-popover-line {

@@ -92,7 +92,7 @@ function SeatMapSelector({ onBack, onNext }: SeatMapSelectorProps) {
 
           <div className="seat-map-popover" aria-live="polite">
             {popoverSeat && (
-              <>
+              <div className="seat-map-popover-content" key={popoverSeat.seatId}>
                 <p className="seat-map-popover-line">
                   Fila {popoverSeat.row} · Columna {popoverSeat.col}
                 </p>
@@ -102,7 +102,7 @@ function SeatMapSelector({ onBack, onNext }: SeatMapSelectorProps) {
                 <p className="seat-map-popover-line">
                   Precio: {popoverZone ? `${popoverZone.price}` : '—'}
                 </p>
-              </>
+              </div>
             )}
           </div>
 
@@ -128,7 +128,7 @@ function SeatMapSelector({ onBack, onNext }: SeatMapSelectorProps) {
         </button>
         <button
           type="button"
-          className="purchase-next-button"
+          className="purchase-next-button btn-primary"
           disabled={!canGoNext}
           onClick={onNext}
         >

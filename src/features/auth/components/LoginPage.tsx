@@ -8,6 +8,7 @@
 import { useState } from 'react'
 import { Mail, Lock, Eye, EyeOff, LogIn, UserPlus, KeyRound } from 'lucide-react'
 import { useLoginForm } from '../hooks/useLoginForm'
+import tfIcon from '../../../assets/images/TF-icon.png'
 import './LoginPage.css'
 
 function LoginPage() {
@@ -22,7 +23,10 @@ function LoginPage() {
   return (
     <div className="login-page">
       <div className="login-card">
-        <h1 className="login-logo">TicketFlow</h1>
+        <h1 className="login-logo">
+          <img src={tfIcon} className="login-logo-icon" alt="" aria-hidden="true" />
+          <span className="login-logo-text">TicketFlow</span>
+        </h1>
 
         <form className="login-form" onSubmit={onSubmit} noValidate>
           <div className="login-field">
@@ -85,7 +89,7 @@ function LoginPage() {
 
           <button
             type="submit"
-            className="login-submit"
+            className="login-submit btn-primary"
             disabled={isSubmitting}
           >
             <LogIn aria-hidden="true" />

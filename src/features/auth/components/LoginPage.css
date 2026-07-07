@@ -7,21 +7,45 @@
   align-items: center;
   justify-content: center;
   padding: 24px;
+  background-color: var(--color-bg-dark);
+  background-image: url('../../../assets/images/BG.png');
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
 }
 
 .login-card {
   width: 100%;
   max-width: 380px;
-  background-color: var(--color-bg-medium);
-  border: var(--border-subtle);
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border);
   border-radius: var(--radius-card);
   padding: 32px;
 }
 
 .login-logo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   text-align: center;
   margin: 0 0 24px;
   color: var(--color-frost-2);
+  font-size: 1.6rem;
+}
+
+/* El ícono tiene fondo transparente — se superpone con el texto en vez
+   de dejar un espacio suelto entre ambos (~25% de la altura del ícono). */
+.login-logo-text {
+  margin-top: -24px;
+}
+
+.login-logo-icon {
+  width: 96px;
+  height: 96px;
+  object-fit: contain;
 }
 
 .login-form {
@@ -37,23 +61,29 @@
 }
 
 .login-field label {
-  font-size: 0.875rem;
+  font-size: 0.75rem;
   color: var(--color-snow-2);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 600;
 }
 
 .login-field input {
   width: 100%;
-  background-color: var(--color-bg-dark);
-  border: var(--border-subtle);
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border);
   border-radius: var(--radius-input);
   color: var(--color-snow-1);
   padding: 10px 12px 10px 36px;
   font-size: 1rem;
+  transition: box-shadow 200ms ease;
 }
 
 .login-field input:focus {
-  outline: 2px solid var(--color-frost-3);
-  outline-offset: 1px;
+  outline: none;
+  box-shadow: var(--glow-focus);
 }
 
 .login-input-wrapper {
@@ -91,13 +121,20 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background-color: var(--color-bg-light);
-  border: var(--border-subtle);
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border);
   border-radius: var(--radius-input);
   color: var(--color-snow-2);
   padding: 0 12px;
   cursor: pointer;
   font-size: 0.8rem;
+  transition: background-color 200ms ease, transform 80ms ease;
+}
+
+.login-password-toggle:hover {
+  background: var(--glass-bg-strong);
 }
 
 .login-password-toggle svg {
@@ -114,15 +151,14 @@
   font-size: 0.875rem;
 }
 
+/* El degradado, el hover de "líquido" y el click vienen de `.btn-primary`
+   (src/styles/global.css, SpecUI.md §3) — esta clase solo aporta layout. */
 .login-submit {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  background-color: var(--color-frost-4);
-  border: none;
   border-radius: var(--radius-input);
-  color: var(--color-snow-3);
   padding: 12px;
   font-size: 1rem;
   font-weight: 600;
@@ -133,11 +169,6 @@
 .login-submit svg {
   width: 18px;
   height: 18px;
-}
-
-.login-submit:disabled {
-  opacity: 0.7;
-  cursor: not-allowed;
 }
 
 .login-divider {
@@ -154,8 +185,10 @@
 
 .login-disabled-action,
 .login-disabled-link {
-  background: none;
-  border: var(--border-subtle);
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border);
   border-radius: var(--radius-input);
   color: var(--color-bg-lighter);
   padding: 10px 12px;

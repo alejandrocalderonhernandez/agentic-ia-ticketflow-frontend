@@ -8,6 +8,7 @@
  * negocio propia. El botón Next permanece deshabilitado hasta que
  * `selectedEvent` no sea nulo (guarda de salida del Paso 1).
  */
+import { useState } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { usePurchase } from '../providers/PurchaseProvider'
 import { useEventSelector } from '../hooks/useEventSelector'
@@ -17,6 +18,35 @@ import './EventSelector.css'
 
 interface EventSelectorProps {
   onNext: () => void
+}
+
+/**
+ * Imagen de la event card con shimmer de carga + fade-in (SpecUI.md §4):
+ * puramente presentacional — el único estado que maneja es "esta imagen ya
+ * cargó" para alternar la clase de shimmer por la de fade-in, no hay
+ * ninguna regla de negocio aquí.
+ */
+function EventCardImage({ src, alt }: { src: string; alt: string }) {
+  const [isLoaded, setIsLoaded] = useState(false)
+
+  return (
+    <div className="event-card-image-wrap">
+      {!isLoaded && (
+        <div className="event-card-image-shimmer glass-shimmer" aria-hidden="true" />
+      )}
+      <img
+        src={src}
+        alt={alt}
+        loading="lazy"
+        className={
+          isLoaded
+            ? 'event-card-image event-card-image-loaded'
+            : 'event-card-image'
+        }
+        onLoad={() => setIsLoaded(true)}
+      />
+    </div>
+  )
 }
 
 function EventSelector({ onNext }: EventSelectorProps) {
@@ -57,12 +87,7 @@ function EventSelector({ onNext }: EventSelectorProps) {
                     : 'event-card'
                 }
               >
-                <img
-                  src={event.imageUrl}
-                  alt={event.name}
-                  loading="lazy"
-                  className="event-card-image"
-                />
+                <EventCardImage src={event.imageUrl} alt={event.name} />
                 <div className="event-card-body">
                   <h3 className="event-card-name">{event.name}</h3>
                   <p className="event-card-detail">
@@ -86,7 +111,7 @@ function EventSelector({ onNext }: EventSelectorProps) {
       <div className="purchase-step-actions">
         <button
           type="button"
-          className="purchase-next-button"
+          className="purchase-next-button btn-primary"
           disabled={!canGoNext}
           onClick={onNext}
         >

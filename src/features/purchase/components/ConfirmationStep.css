@@ -3,9 +3,43 @@
  * §5.4).
  */
 .confirmation-step {
+  position: relative;
   max-width: 480px;
   margin: 40px auto 0;
   text-align: center;
+}
+
+/* Confeti (SpecUI.md §11.1) — siempre detrás del contenido. */
+.confetti-burst {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.confetti-piece {
+  position: absolute;
+  top: -12px;
+  width: 8px;
+  height: 14px;
+  border-radius: 2px;
+  opacity: 0;
+  animation-name: confetti-fall;
+  animation-timing-function: ease-in;
+  animation-fill-mode: forwards;
+}
+
+@keyframes confetti-fall {
+  0% {
+    transform: translate(0, 0) rotate(0deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--confetti-drift), 340px)
+      rotate(var(--confetti-rotation));
+    opacity: 0;
+  }
 }
 
 .confirmation-icon {
@@ -15,11 +49,29 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 50%;
-  background-color: var(--color-aurora-green);
-  color: var(--color-bg-dark);
-  font-size: 2rem;
-  font-weight: 700;
+}
+
+.confirmation-icon-svg {
+  width: 100%;
+  height: 100%;
+}
+
+.confirmation-icon-circle {
+  stroke-dasharray: 176;
+  stroke-dashoffset: 176;
+  animation: confirmation-icon-draw 500ms ease-out forwards;
+}
+
+.confirmation-icon-check {
+  stroke-dasharray: 40;
+  stroke-dashoffset: 40;
+  animation: confirmation-icon-draw 350ms ease-out 450ms forwards;
+}
+
+@keyframes confirmation-icon-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
 }
 
 .confirmation-heading {
@@ -28,8 +80,10 @@
 }
 
 .confirmation-booking-id code {
-  background-color: var(--color-bg-medium);
-  border: var(--border-subtle);
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border);
   border-radius: var(--radius-input);
   padding: 4px 10px;
   color: var(--color-frost-2);
@@ -42,10 +96,13 @@
 }
 
 .confirmation-summary {
+  position: relative;
   text-align: left;
   padding: 16px 20px;
-  background-color: var(--color-bg-medium);
-  border: var(--border-subtle);
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border);
   border-radius: var(--radius-card);
   margin-bottom: 24px;
 }

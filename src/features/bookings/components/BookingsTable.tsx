@@ -61,7 +61,7 @@ function BookingsTable({ items, cancellingId, onCancelClick }: BookingsTableProp
                 {canCancel && (
                   <button
                     type="button"
-                    className="bookings-cancel-button"
+                    className="bookings-cancel-button btn-danger"
                     disabled={isCancelling}
                     onClick={() => onCancelClick(booking)}
                   >

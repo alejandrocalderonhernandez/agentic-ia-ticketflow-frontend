@@ -8,8 +8,12 @@
   justify-content: space-between;
   gap: 12px;
   margin-top: 48px;
-  padding: 20px 0 8px;
-  border-top: var(--border-subtle);
+  padding: 16px 20px;
+  background: var(--glass-bg-footer);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border-top: 1px solid var(--glass-border);
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
   color: var(--color-snow-1);
   font-size: 0.8rem;
 }
@@ -26,10 +30,19 @@
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  border: var(--border-subtle);
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border);
   color: var(--color-snow-2);
   font-size: 0.7rem;
   font-weight: 700;
   cursor: not-allowed;
   text-decoration: none;
+  transition: background-color 200ms ease, transform 150ms ease;
+}
+
+.app-footer-social-link:hover {
+  background: var(--glass-bg-strong);
+  transform: scale(1.08);
 }

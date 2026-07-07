@@ -482,10 +482,10 @@ describe('usePaymentForm', () => {
       // Then: no se llama a POST /bookings tras un pago rechazado
       expect(createBooking).not.toHaveBeenCalled()
 
-      // Then: se notifica el rechazo vía showToast.error (FIX-2) con el mensaje exacto
-      expect(showToast.error).toHaveBeenCalledWith(
-        'Tu pago fue rechazado. Intenta nuevamente.',
-      )
+      // Then: PAYMENT_DECLINED (402) nunca se notifica como toast flotante
+      // (Context.md §7.1, SpecUI.md §7.2) — se maneja únicamente inline,
+      // vía `errorMessage`, dentro del propio formulario de pago.
+      expect(showToast.error).not.toHaveBeenCalled()
     })
   })
 

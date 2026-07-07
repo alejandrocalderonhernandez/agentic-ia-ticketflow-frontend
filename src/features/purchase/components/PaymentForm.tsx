@@ -188,7 +188,7 @@ function PaymentForm({ onBack, onPaid }: PaymentFormProps) {
                 </button>
                 <button
                   type="submit"
-                  className="purchase-next-button payment-pay-button"
+                  className="purchase-next-button payment-pay-button btn-primary"
                   disabled={isProcessing}
                 >
                   {isProcessing ? (
@@ -233,7 +233,7 @@ function PaymentForm({ onBack, onPaid }: PaymentFormProps) {
                 </button>
                 <button
                   type="button"
-                  className="purchase-next-button payment-pay-button"
+                  className="purchase-next-button payment-pay-button btn-primary"
                   onClick={payWithPaypal}
                   disabled={isProcessing}
                 >

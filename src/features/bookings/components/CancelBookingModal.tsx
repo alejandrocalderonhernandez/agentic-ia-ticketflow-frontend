@@ -51,7 +51,7 @@ function CancelBookingModal({ booking, onConfirm, onDismiss }: CancelBookingModa
           </button>
           <button
             type="button"
-            className="bookings-cancel-button"
+            className="bookings-cancel-button btn-danger"
             onClick={onConfirm}
           >
             <XCircle aria-hidden="true" />

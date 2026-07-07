@@ -1,14 +1,147 @@
 /**
  * Estilos del stepper del Purchase Flow (Pasos 1-2, TF-5; Paso 3, TF-6).
+ *
+ * SpecUI.md §2: fondo de página tenue con `Login.png` (`BG.png` en este
+ * repo, ver decisión documentada en el resumen de la tarea), opacidad baja
+ * (~0.07) lograda componiendo un degradado sólido casi opaco sobre la
+ * imagen — sin necesidad de un elemento adicional.
  */
 .purchase-stepper {
+  position: relative;
   padding: 24px;
   max-width: 960px;
   margin: 0 auto;
+  background-image: linear-gradient(
+      rgba(46, 52, 64, 0.93),
+      rgba(46, 52, 64, 0.93)
+    ),
+    url('../../../assets/images/BG.png');
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  border-radius: var(--radius-card);
 }
 
 .purchase-stepper-step-hidden {
   display: none;
+}
+
+/* --- Direccionalidad de la transición entre pasos (SpecUI.md §11) --- */
+.purchase-stepper-step {
+  animation-duration: 280ms;
+  animation-timing-function: ease-out;
+  animation-fill-mode: both;
+}
+
+.purchase-stepper-step-enter-forward {
+  animation-name: purchase-step-enter-from-right;
+}
+
+.purchase-stepper-step-enter-backward {
+  animation-name: purchase-step-enter-from-left;
+}
+
+@keyframes purchase-step-enter-from-right {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes purchase-step-enter-from-left {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* --- Stepper header: paso actual + progreso animado (SpecUI.md §11) --- */
+.purchase-stepper-header {
+  margin-bottom: 24px;
+}
+
+.purchase-stepper-progress-track {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--glass-border);
+  overflow: hidden;
+  margin-bottom: 16px;
+}
+
+.purchase-stepper-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--gradient-primary-btn);
+  transition: width 400ms ease;
+}
+
+.purchase-stepper-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.purchase-stepper-step-indicator {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-snow-1);
+  font-size: 0.8rem;
+  opacity: 0.6;
+  transition: opacity 250ms ease, color 250ms ease;
+}
+
+.purchase-stepper-step-number {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+  font-weight: 700;
+  font-size: 0.75rem;
+  transition: background-color 250ms ease, border-color 250ms ease, color 250ms ease;
+}
+
+.purchase-stepper-step-indicator-active {
+  opacity: 1;
+  color: var(--color-snow-3);
+}
+
+.purchase-stepper-step-indicator-active .purchase-stepper-step-number {
+  border-color: var(--color-aurora-orange);
+  box-shadow: var(--glow-selection);
+  color: var(--color-snow-3);
+}
+
+.purchase-stepper-step-indicator-done {
+  opacity: 0.85;
+  color: var(--color-snow-2);
+}
+
+.purchase-stepper-step-indicator-done .purchase-stepper-step-number {
+  background: var(--color-aurora-green);
+  border-color: var(--color-aurora-green);
+  color: var(--color-bg-dark);
+}
+
+@media (max-width: 768px) {
+  .purchase-stepper-step-label {
+    display: none;
+  }
 }
 
 .purchase-step-actions {
@@ -36,19 +169,19 @@
   height: 16px;
 }
 
-.purchase-next-button {
-  background-color: var(--color-frost-4);
-  border: none;
-  color: var(--color-snow-3);
-}
-
-.purchase-next-button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
+/* El degradado, el hover de "líquido" y el click vienen de `.btn-primary`
+   (src/styles/global.css, SpecUI.md §3) — este selector ya no redefine
+   fondo/color, solo queda como hook de layout compartido. */
 
 .purchase-back-button {
-  background: none;
-  border: var(--border-subtle);
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border);
   color: var(--color-snow-2);
+  transition: background-color 200ms ease, transform 80ms ease;
+}
+
+.purchase-back-button:hover:not(:disabled) {
+  background: var(--glass-bg-strong);
 }

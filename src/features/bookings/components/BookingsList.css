@@ -3,10 +3,26 @@
  * (`src/styles/tokens.css`), mismo criterio visual que
  * `src/features/purchase/components/*.css`.
  */
+/**
+ * SpecUI.md §2: fondo de página tenue con `Login.png` (`BG.png` en este
+ * repo, ver decisión documentada en el resumen de la tarea) — mismo
+ * tratamiento que `/buy` (PurchaseStepper.css), para cohesión visual.
+ */
 .bookings-list {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 20px;
+  padding: 24px;
+  background-image: linear-gradient(
+      rgba(46, 52, 64, 0.93),
+      rgba(46, 52, 64, 0.93)
+    ),
+    url('../../../assets/images/BG.png');
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  border-radius: var(--radius-card);
 }
 
 .bookings-list-heading {
@@ -42,7 +58,7 @@
   line-height: 1;
 }
 
-/* Filters */
+/* Filters (SpecUI.md §6, reutilizado por SpecUI.md §10) */
 .bookings-filters {
   display: flex;
   flex-wrap: wrap;
@@ -51,12 +67,20 @@
 }
 
 .bookings-filter-input {
-  background-color: var(--color-bg-dark);
-  border: var(--border-subtle);
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border);
   border-radius: var(--radius-input);
   color: var(--color-snow-1);
   padding: 8px 10px;
   font-size: 0.9rem;
+  transition: box-shadow 200ms ease;
+}
+
+.bookings-filter-input:focus {
+  outline: none;
+  box-shadow: var(--glow-focus);
 }
 
 .bookings-filter-search-wrapper {
@@ -78,24 +102,25 @@
   padding-left: 30px;
 }
 
-.bookings-filter-input:focus {
-  outline: 2px solid var(--color-frost-3);
-  outline-offset: 1px;
-}
-
 .bookings-filter-date-label {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 0.8rem;
+  font-size: 0.75rem;
   color: var(--color-snow-2);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 600;
 }
 
-/* Table */
+/* Table (SpecUI.md §10) */
 .bookings-table {
   width: 100%;
   border-collapse: collapse;
-  background-color: var(--color-bg-medium);
+  background: var(--glass-bg-strong);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border);
   border-radius: var(--radius-card);
   overflow: hidden;
 }
@@ -125,6 +150,8 @@
   font-size: 0.75rem;
   font-weight: 600;
   text-transform: capitalize;
+  /* SpecUI.md §10: el cambio de color al cancelar se anima, nunca instantáneo. */
+  transition: background-color 280ms ease, color 280ms ease;
 }
 
 .bookings-status-confirmed {
@@ -142,34 +169,36 @@
   color: var(--color-aurora-red);
 }
 
+/* El degradado (familia aurora-red), el hover y el click vienen de
+   `.btn-danger` (src/styles/global.css, SpecUI.md §3) — esta clase solo
+   aporta layout. */
 .bookings-cancel-button {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background-color: var(--color-aurora-red);
-  border: none;
   border-radius: var(--radius-input);
-  color: var(--color-snow-3);
   padding: 6px 12px;
   font-size: 0.85rem;
   cursor: pointer;
-}
-
-.bookings-cancel-button:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
 }
 
 .bookings-modal-secondary-button {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background: none;
-  border: var(--border-subtle);
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border);
   border-radius: var(--radius-input);
   color: var(--color-snow-2);
   padding: 8px 16px;
   cursor: pointer;
+  transition: background-color 200ms ease;
+}
+
+.bookings-modal-secondary-button:hover {
+  background: var(--glass-bg-strong);
 }
 
 .bookings-cancel-button svg,
@@ -197,17 +226,17 @@
   margin: 0;
 }
 
+/* El degradado, el hover de "líquido" y el click vienen de `.btn-primary`
+   (src/styles/global.css, SpecUI.md §3) — esta clase solo aporta layout. */
 .bookings-empty-cta {
-  background-color: var(--color-frost-3);
-  border: none;
   border-radius: var(--radius-input);
-  color: var(--color-bg-dark);
   padding: 10px 18px;
   font-weight: 600;
   cursor: pointer;
 }
 
-/* Pagination */
+/* Pagination — SpecUI.md §10: nunca se anima el reordenamiento de filas
+   entre páginas, solo estos controles reciben la vidriera + transiciones. */
 .bookings-pagination {
   display: flex;
   gap: 8px;
@@ -216,13 +245,20 @@
 }
 
 .bookings-pagination-button {
-  background: none;
-  border: var(--border-subtle);
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border);
   border-radius: var(--radius-input);
   color: var(--color-snow-2);
   padding: 6px 12px;
   cursor: pointer;
   font-size: 0.85rem;
+  transition: background-color 200ms ease;
+}
+
+.bookings-pagination-button:hover:not(:disabled) {
+  background: var(--glass-bg-strong);
 }
 
 .bookings-pagination-button:disabled {
@@ -233,5 +269,5 @@
 .bookings-pagination-button-active {
   border-color: var(--color-frost-3);
   color: var(--color-snow-3);
-  background-color: var(--color-bg-light);
+  background: var(--glass-bg-strong);
 }

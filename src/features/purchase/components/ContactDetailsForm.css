@@ -21,23 +21,29 @@
 }
 
 .contact-field label {
-  font-size: 0.875rem;
+  font-size: 0.75rem;
   color: var(--color-snow-2);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 600;
 }
 
 .contact-field input {
   width: 100%;
-  background-color: var(--color-bg-dark);
-  border: var(--border-subtle);
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border);
   border-radius: var(--radius-input);
   color: var(--color-snow-1);
   padding: 10px 12px 10px 36px;
   font-size: 1rem;
+  transition: box-shadow 200ms ease;
 }
 
 .contact-field input:focus {
-  outline: 2px solid var(--color-frost-3);
-  outline-offset: 1px;
+  outline: none;
+  box-shadow: var(--glow-focus);
 }
 
 .contact-input-wrapper {

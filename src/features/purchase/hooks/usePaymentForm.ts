@@ -142,11 +142,13 @@ export function usePaymentForm({ onPaid }: UsePaymentFormParams) {
       const normalized = normalizeHttpError(error)
 
       if (normalized.status === 402) {
-        // PAYMENT_DECLINED (SpecPurchase.md §7): permanece en Paso 4, no
-        // se llama a POST /bookings, los datos del formulario no se
-        // pierden (no se resetea el form con `reset()`).
+        // PAYMENT_DECLINED (SpecPurchase.md §7; Context.md §7.1: "se
+        // maneja localmente en el componente de payment, no globalmente";
+        // SpecUI.md §7.2: nunca como toast flotante) — permanece en Paso
+        // 4, no se llama a POST /bookings, los datos del formulario no se
+        // pierden (no se resetea el form con `reset()`). Solo se refleja
+        // en `errorMessage`, que `PaymentForm` muestra inline.
         setErrorMessage(PAYMENT_DECLINED_MESSAGE)
-        showToast.error(PAYMENT_DECLINED_MESSAGE)
       } else if (normalized.status === 409) {
         // SEAT_UNAVAILABLE (SpecPurchase.md §7, SpecState.md §3.2 —
         // comportamiento de UI documentado como pendiente): se muestra el

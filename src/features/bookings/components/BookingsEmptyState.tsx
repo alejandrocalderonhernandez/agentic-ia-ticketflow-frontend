@@ -21,7 +21,7 @@ function BookingsEmptyState() {
       <p className="bookings-empty-message">Aún no tienes reservaciones</p>
       <button
         type="button"
-        className="bookings-empty-cta"
+        className="bookings-empty-cta btn-primary"
         onClick={handleBuyFirstTicket}
       >
         Buy your first ticket

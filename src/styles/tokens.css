@@ -22,7 +22,52 @@
   --color-aurora-green: #a3be8c;
   --color-aurora-purple: #b48ead;
 
-  --radius-card: 8px;
-  --radius-input: 4px;
+  --radius-card: 16px;
+  --radius-input: 12px;
   --border-subtle: 1px solid var(--color-bg-lighter);
+
+  /**
+   * Tokens de vidrio esmerilado (SpecUI.md §1.1) — composiciones derivadas
+   * de los tokens Nord de arriba (opacidad, blur, glow, degradado). No
+   * introducen ningún color hex nuevo.
+   */
+  --glass-bg: rgba(59, 66, 82, 0.55);
+  --glass-bg-strong: rgba(59, 66, 82, 0.75);
+  --glass-bg-footer: rgba(59, 66, 82, 0.4);
+  --glass-border: rgba(236, 239, 244, 0.08);
+  --glass-blur: blur(16px);
+  --glow-selection: 0 0 0 1px var(--color-aurora-orange),
+    0 0 16px rgba(208, 135, 112, 0.45);
+  --glow-focus: 0 0 0 1px var(--color-frost-3),
+    0 0 12px rgba(129, 161, 193, 0.4);
+  --glow-error: 0 0 0 1px var(--color-aurora-red),
+    0 0 12px rgba(191, 97, 106, 0.4);
+  --glow-success: 0 0 0 1px var(--color-aurora-green),
+    0 0 12px rgba(163, 190, 140, 0.4);
+  --glow-warning: 0 0 0 1px var(--color-aurora-yellow),
+    0 0 12px rgba(235, 203, 139, 0.4);
+  /**
+   * frost-2 (el más claro/vivo de la familia frost) -> frost-4 (el más
+   * oscuro) — se usan los dos extremos de la familia, no tonos
+   * intermedios, para maximizar el contraste del degradado y que se
+   * perciba a simple vista.
+   */
+  --gradient-primary-btn: linear-gradient(
+    135deg,
+    var(--color-frost-2),
+    var(--color-frost-4)
+  );
+  /**
+   * Degradado para botones de acción destructiva (Logout, Cancelar
+   * reservación). No existe un "aurora-red-2" en la paleta Nord (Context.md
+   * §2.2) — el segundo stop se deriva del mismo hue con `color-mix()`,
+   * oscurecido lo suficiente (45% del rojo original) para que el
+   * contraste con `--color-aurora-red` puro sea evidente, mismo criterio
+   * de "extremos, no intermedios" que `--gradient-primary-btn`.
+   */
+  --gradient-danger-btn: linear-gradient(
+    135deg,
+    var(--color-aurora-red),
+    color-mix(in srgb, var(--color-aurora-red) 45%, black)
+  );
 }

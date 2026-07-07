@@ -19,10 +19,11 @@
  */
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { LogOut, Ticket } from 'lucide-react'
+import { LogOut } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { CurrentUser } from '../../api/endpoints/usersApi'
 import Footer from './Footer'
+import tfIcon from '../../assets/images/TF-icon.png'
 import './NavShell.css'
 
 export interface NavItem {
@@ -123,7 +124,7 @@ function NavProfile({
       )}
       <button
         type="button"
-        className="nav-shell-logout"
+        className="nav-shell-logout btn-danger"
         onClick={onLogout}
         disabled={isLoggingOut}
       >
@@ -142,16 +143,37 @@ function NavShell({
   isLoggingOut,
   children,
 }: NavShellProps) {
+  // Reagrupación visual del sidebar (SpecUI.md §5): "navegación activa hoy"
+  // son los items funcionales, "navegación futura" los deshabilitados con
+  // badge "Soon" (Context.md §9) — se reutiliza el flag `disabled` que ya
+  // trae cada `NavItem`, sin introducir ningún dato nuevo.
+  const activeNavItems = navItems.filter((item) => !item.disabled)
+  const futureNavItems = navItems.filter((item) => item.disabled)
+
   return (
     <div className="nav-shell">
       <aside className="nav-shell-sidebar">
-        <div className="nav-shell-logo">
-          <Ticket className="nav-shell-logo-icon" aria-hidden="true" /> TicketFlow
-        </div>
+        <Link to="/home" className="nav-shell-logo">
+          <img src={tfIcon} className="nav-shell-logo-icon" alt="" aria-hidden="true" />
+          TicketFlow
+        </Link>
 
         <nav className="nav-shell-nav">
-          <NavItemsList navItems={navItems} activeId={activeId} />
+          <div className="nav-shell-group nav-shell-group-active">
+            <NavItemsList navItems={activeNavItems} activeId={activeId} />
+          </div>
+
+          {futureNavItems.length > 0 && (
+            <>
+              <div className="nav-shell-separator nav-shell-separator-subtle" />
+              <div className="nav-shell-group nav-shell-group-future">
+                <NavItemsList navItems={futureNavItems} activeId={activeId} />
+              </div>
+            </>
+          )}
         </nav>
+
+        <div className="nav-shell-separator nav-shell-separator-strong" />
 
         <NavProfile
           user={user}
@@ -161,9 +183,10 @@ function NavShell({
       </aside>
 
       <header className="nav-shell-topbar">
-        <div className="nav-shell-logo">
-          <Ticket className="nav-shell-logo-icon" aria-hidden="true" /> TicketFlow
-        </div>
+        <Link to="/home" className="nav-shell-logo">
+          <img src={tfIcon} className="nav-shell-logo-icon" alt="" aria-hidden="true" />
+          TicketFlow
+        </Link>
         <NavProfile
           user={user}
           onLogout={onLogout}
@@ -172,7 +195,7 @@ function NavShell({
       </header>
 
       <main className="nav-shell-content">
-        {children}
+        <div className="nav-shell-page">{children}</div>
         <Footer />
       </main>
 

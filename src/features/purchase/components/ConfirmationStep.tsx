@@ -10,11 +10,46 @@
  */
 import { Ticket, RefreshCw } from 'lucide-react'
 import { useConfirmationStep } from '../hooks/useConfirmationStep'
+import ConfettiBurst from './ConfettiBurst'
 import './ConfirmationStep.css'
 
 interface ConfirmationStepProps {
   /** Provisto por `PurchaseStepper`: vuelve al Paso 1 tras el reinicio del slice. */
   onBuyAnother: () => void
+}
+
+/**
+ * Ícono de éxito "dibujándose" (SpecUI.md §11) — SVG con
+ * `stroke-dasharray`/`stroke-dashoffset` animado en vez de un glifo
+ * estático. Puramente decorativo/presentacional.
+ */
+function SuccessIcon() {
+  return (
+    <svg
+      className="confirmation-icon-svg"
+      viewBox="0 0 64 64"
+      fill="none"
+      role="img"
+      aria-label="Reservación confirmada"
+    >
+      <circle
+        className="confirmation-icon-circle"
+        cx="32"
+        cy="32"
+        r="28"
+        stroke="var(--color-aurora-green)"
+        strokeWidth="4"
+      />
+      <path
+        className="confirmation-icon-check"
+        d="M19 33.5L27.5 42L45 22"
+        stroke="var(--color-aurora-green)"
+        strokeWidth="4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
 }
 
 function ConfirmationStep({ onBuyAnother }: ConfirmationStepProps) {
@@ -29,8 +64,12 @@ function ConfirmationStep({ onBuyAnother }: ConfirmationStepProps) {
 
   return (
     <section className="confirmation-step">
+      {/* Confeti (SpecUI.md §11.1): una sola vez por booking confirmado,
+          siempre detrás del contenido (ver z-index en ConfirmationStep.css). */}
+      <ConfettiBurst triggerKey={paymentResult.id} />
+
       <div className="confirmation-icon" aria-hidden="true">
-        ✓
+        <SuccessIcon />
       </div>
       <h2 className="confirmation-heading">¡Reservación confirmada!</h2>
       <p className="confirmation-booking-id">
@@ -67,7 +106,7 @@ function ConfirmationStep({ onBuyAnother }: ConfirmationStepProps) {
         </button>
         <button
           type="button"
-          className="purchase-next-button"
+          className="purchase-next-button btn-primary"
           onClick={handleBuyAnother}
         >
           <RefreshCw aria-hidden="true" />

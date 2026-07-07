@@ -18,8 +18,10 @@
 .event-card {
   display: flex;
   flex-direction: column;
-  background-color: var(--color-bg-medium);
-  border: 2px solid var(--color-bg-lighter);
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border);
   border-radius: var(--radius-card);
   overflow: hidden;
   padding: 0;
@@ -27,6 +29,7 @@
   text-align: left;
   color: inherit;
   font: inherit;
+  transition: border-color 200ms ease, box-shadow 200ms ease, transform 80ms ease;
 }
 
 .event-card:hover {
@@ -34,15 +37,39 @@
 }
 
 .event-card-selected {
-  border-color: var(--color-frost-2);
-  box-shadow: 0 0 0 1px var(--color-frost-2);
+  border-color: var(--color-aurora-orange);
+  box-shadow: var(--glow-selection);
+}
+
+.event-card-image-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+}
+
+.event-card-image-shimmer {
+  position: absolute;
+  inset: 0;
 }
 
 .event-card-image {
   width: 100%;
+  height: 100%;
   aspect-ratio: 1 / 1;
   object-fit: cover;
   display: block;
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 350ms ease;
+  /* Fusión con el fondo de vidrio de la card (SpecUI.md §4). */
+  mask-image: linear-gradient(to bottom, black 70%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, black 70%, transparent 100%);
+}
+
+.event-card-image-loaded {
+  opacity: 1;
 }
 
 .event-card-body {
@@ -79,13 +106,20 @@
 }
 
 .events-pagination-button {
-  background: none;
-  border: var(--border-subtle);
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border);
   border-radius: var(--radius-input);
   color: var(--color-snow-2);
   padding: 6px 12px;
   cursor: pointer;
   font-size: 0.85rem;
+  transition: background-color 200ms ease;
+}
+
+.events-pagination-button:hover:not(:disabled) {
+  background: var(--glass-bg-strong);
 }
 
 .events-pagination-button:disabled {
@@ -96,5 +130,5 @@
 .events-pagination-button-active {
   border-color: var(--color-frost-3);
   color: var(--color-snow-3);
-  background-color: var(--color-bg-light);
+  background: var(--glass-bg-strong);
 }
