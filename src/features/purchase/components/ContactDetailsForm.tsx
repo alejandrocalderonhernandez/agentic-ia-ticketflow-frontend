@@ -25,7 +25,7 @@ function ContactDetailsForm({ onBack, onNext }: ContactDetailsFormProps) {
         Revisa tus datos de contacto — puedes corregirlos antes de continuar.
       </p>
 
-      <form onSubmit={onSubmit} noValidate>
+      <form onSubmit={onSubmit} noValidate data-testid="contact-details-form">
         <div className="contact-field">
           <label htmlFor="name">First name</label>
           <div className="contact-input-wrapper">
@@ -34,6 +34,7 @@ function ContactDetailsForm({ onBack, onNext }: ContactDetailsFormProps) {
               id="name"
               autoComplete="given-name"
               aria-invalid={Boolean(errors.name)}
+              data-testid="contact-name-input"
               {...register('name')}
             />
           </div>
@@ -50,6 +51,7 @@ function ContactDetailsForm({ onBack, onNext }: ContactDetailsFormProps) {
               id="lastname"
               autoComplete="family-name"
               aria-invalid={Boolean(errors.lastname)}
+              data-testid="contact-lastname-input"
               {...register('lastname')}
             />
           </div>
@@ -69,6 +71,7 @@ function ContactDetailsForm({ onBack, onNext }: ContactDetailsFormProps) {
               type="email"
               autoComplete="email"
               aria-invalid={Boolean(errors.email)}
+              data-testid="contact-email-input"
               {...register('email')}
             />
           </div>
@@ -88,6 +91,7 @@ function ContactDetailsForm({ onBack, onNext }: ContactDetailsFormProps) {
               type="tel"
               autoComplete="tel"
               aria-invalid={Boolean(errors.phone)}
+              data-testid="contact-phone-input"
               {...register('phone')}
             />
           </div>
@@ -109,6 +113,7 @@ function ContactDetailsForm({ onBack, onNext }: ContactDetailsFormProps) {
             type="button"
             className="purchase-back-button"
             onClick={onBack}
+            data-testid="contact-details-back-button"
           >
             <ChevronLeft aria-hidden="true" />
             Back
@@ -117,6 +122,7 @@ function ContactDetailsForm({ onBack, onNext }: ContactDetailsFormProps) {
             type="submit"
             className="purchase-next-button btn-primary"
             disabled={isSubmitting}
+            data-testid="contact-details-next-button"
           >
             Next
             <ChevronRight aria-hidden="true" />

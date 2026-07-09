@@ -41,7 +41,11 @@ function GlassToast({ t, tone, message }: GlassToastProps) {
   const Icon = tone === 'success' ? CheckCircle2 : AlertCircle
 
   return (
-    <div className={`app-toast app-toast-${tone}`} role="status">
+    <div
+      className={`app-toast app-toast-${tone}`}
+      role="status"
+      data-testid={`toast-${tone}-${t.id}`}
+    >
       <Icon className="app-toast-icon" aria-hidden="true" />
       <span className="app-toast-message">{message}</span>
       <button
@@ -49,6 +53,7 @@ function GlassToast({ t, tone, message }: GlassToastProps) {
         className="app-toast-close"
         aria-label="Cerrar notificación"
         onClick={() => toast.dismiss(t.id)}
+        data-testid={`toast-close-${t.id}-button`}
       >
         <X aria-hidden="true" />
       </button>

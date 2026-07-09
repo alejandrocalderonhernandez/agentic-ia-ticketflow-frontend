@@ -37,6 +37,7 @@ function Footer() {
             aria-disabled="true"
             aria-label={label}
             title={label}
+            data-testid={`footer-social-${id}-link`}
           >
             {initial}
           </a>

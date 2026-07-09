@@ -42,6 +42,7 @@ function BookingsFiltersBar({
           value={eventNameDraft}
           onChange={(event) => onEventNameChange(event.target.value)}
           aria-label="Buscar por evento"
+          data-testid="bookings-filters-event-name-input"
         />
       </div>
 
@@ -52,6 +53,7 @@ function BookingsFiltersBar({
           onStatusChange(event.target.value as BookingStatus | '')
         }
         aria-label="Filtrar por estado"
+        data-testid="bookings-filters-status-select"
       >
         <option value="">Todos los estados</option>
         <option value="confirmed">Confirmed</option>
@@ -67,6 +69,7 @@ function BookingsFiltersBar({
           value={dateFromDraft}
           onChange={(event) => onDateFromChange(event.target.value)}
           aria-label="Fecha desde"
+          data-testid="bookings-filters-date-from-input"
         />
       </label>
 
@@ -78,6 +81,7 @@ function BookingsFiltersBar({
           value={dateToDraft}
           onChange={(event) => onDateToChange(event.target.value)}
           aria-label="Fecha hasta"
+          data-testid="bookings-filters-date-to-input"
         />
       </label>
     </div>

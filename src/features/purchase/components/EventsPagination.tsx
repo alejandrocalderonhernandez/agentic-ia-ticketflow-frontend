@@ -25,6 +25,7 @@ function EventsPagination({ page, totalPages, onPageChange }: EventsPaginationPr
         className="events-pagination-button"
         disabled={page <= 1}
         onClick={() => onPageChange(page - 1)}
+        data-testid="events-pagination-prev-button"
       >
         Previous
       </button>
@@ -40,6 +41,7 @@ function EventsPagination({ page, totalPages, onPageChange }: EventsPaginationPr
           }
           aria-current={pageNumber === page ? 'page' : undefined}
           onClick={() => onPageChange(pageNumber)}
+          data-testid={`events-pagination-page-${pageNumber}-button`}
         >
           {pageNumber}
         </button>
@@ -50,6 +52,7 @@ function EventsPagination({ page, totalPages, onPageChange }: EventsPaginationPr
         className="events-pagination-button"
         disabled={page >= totalPages}
         onClick={() => onPageChange(page + 1)}
+        data-testid="events-pagination-next-button"
       >
         Next
       </button>

@@ -23,6 +23,7 @@ function BookingsEmptyState() {
         type="button"
         className="bookings-empty-cta btn-primary"
         onClick={handleBuyFirstTicket}
+        data-testid="bookings-empty-cta-button"
       >
         Buy your first ticket
       </button>

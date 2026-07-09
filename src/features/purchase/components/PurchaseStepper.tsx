@@ -54,6 +54,7 @@ function StepperHeader({ currentStep }: { currentStep: PurchaseStep }) {
             <li
               key={label}
               className={`purchase-stepper-step-indicator purchase-stepper-step-indicator-${status}`}
+              data-testid={`purchase-stepper-step-${stepNumber}`}
             >
               <span className="purchase-stepper-step-number">{stepNumber}</span>
               <span className="purchase-stepper-step-label">{label}</span>

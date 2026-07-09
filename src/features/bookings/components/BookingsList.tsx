@@ -86,6 +86,7 @@ function BookingsList() {
             className="bookings-error-banner-dismiss"
             aria-label="Cerrar mensaje de error"
             onClick={clearError}
+            data-testid="bookings-error-banner-dismiss-button"
           >
             ×
           </button>

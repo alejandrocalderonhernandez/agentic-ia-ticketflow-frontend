@@ -48,6 +48,7 @@ function FlatSeatMap({
               onClick={() => onSeatClick(seat)}
               onMouseEnter={() => onSeatHover(seat)}
               onMouseLeave={() => onSeatHover(null)}
+              data-testid={`seat-map-seat-${seat.seatId}`}
             />
           )
         })}

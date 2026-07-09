@@ -31,6 +31,7 @@ function BookingsPagination({
         className="bookings-pagination-button"
         disabled={page <= 1}
         onClick={() => onPageChange(page - 1)}
+        data-testid="bookings-pagination-prev-button"
       >
         Previous
       </button>
@@ -46,6 +47,7 @@ function BookingsPagination({
           }
           aria-current={pageNumber === page ? 'page' : undefined}
           onClick={() => onPageChange(pageNumber)}
+          data-testid={`bookings-pagination-page-${pageNumber}-button`}
         >
           {pageNumber}
         </button>
@@ -56,6 +58,7 @@ function BookingsPagination({
         className="bookings-pagination-button"
         disabled={page >= totalPages}
         onClick={() => onPageChange(page + 1)}
+        data-testid="bookings-pagination-next-button"
       >
         Next
       </button>

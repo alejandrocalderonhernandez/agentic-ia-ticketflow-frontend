@@ -122,7 +122,12 @@ function SeatMapSelector({ onBack, onNext }: SeatMapSelectorProps) {
       )}
 
       <div className="purchase-step-actions">
-        <button type="button" className="purchase-back-button" onClick={onBack}>
+        <button
+          type="button"
+          className="purchase-back-button"
+          onClick={onBack}
+          data-testid="seat-map-back-button"
+        >
           <ChevronLeft aria-hidden="true" />
           Back
         </button>
@@ -131,6 +136,7 @@ function SeatMapSelector({ onBack, onNext }: SeatMapSelectorProps) {
           className="purchase-next-button btn-primary"
           disabled={!canGoNext}
           onClick={onNext}
+          data-testid="seat-map-next-button"
         >
           Next
           <ChevronRight aria-hidden="true" />

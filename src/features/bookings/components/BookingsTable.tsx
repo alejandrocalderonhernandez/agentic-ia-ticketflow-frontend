@@ -22,7 +22,7 @@ const CANCELLABLE_STATUSES: BookingStatus[] = ['confirmed', 'pending']
 
 function BookingsTable({ items, cancellingId, onCancelClick }: BookingsTableProps) {
   return (
-    <table className="bookings-table">
+    <table className="bookings-table" data-testid="bookings-table">
       <thead>
         <tr>
           <th>Evento</th>
@@ -39,7 +39,7 @@ function BookingsTable({ items, cancellingId, onCancelClick }: BookingsTableProp
           const isCancelling = cancellingId === booking.id
 
           return (
-            <tr key={booking.id}>
+            <tr key={booking.id} data-testid={`bookings-row-${booking.id}`}>
               <td>{booking.eventName}</td>
               <td>
                 {booking.eventDate} · {booking.eventTime}
@@ -64,6 +64,7 @@ function BookingsTable({ items, cancellingId, onCancelClick }: BookingsTableProp
                     className="bookings-cancel-button btn-danger"
                     disabled={isCancelling}
                     onClick={() => onCancelClick(booking)}
+                    data-testid={`bookings-cancel-${booking.id}-button`}
                   >
                     <XCircle aria-hidden="true" />
                     {isCancelling ? 'Cancelando...' : 'Cancelar'}

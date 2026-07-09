@@ -72,14 +72,14 @@ function ConfirmationStep({ onBuyAnother }: ConfirmationStepProps) {
         <SuccessIcon />
       </div>
       <h2 className="confirmation-heading">¡Reservación confirmada!</h2>
-      <p className="confirmation-booking-id">
+      <p className="confirmation-booking-id" data-testid="confirmation-booking-id">
         <code>{paymentResult.id}</code>
       </p>
       <p className="confirmation-email-message">
         Tus tickets se enviarán a {paymentResult.contactEmail}
       </p>
 
-      <div className="confirmation-summary">
+      <div className="confirmation-summary" data-testid="confirmation-summary">
         <p className="confirmation-summary-line confirmation-summary-event">
           {paymentResult.eventName}
         </p>
@@ -100,6 +100,7 @@ function ConfirmationStep({ onBuyAnother }: ConfirmationStepProps) {
           type="button"
           className="purchase-back-button"
           onClick={handleViewTickets}
+          data-testid="confirmation-view-tickets-button"
         >
           <Ticket aria-hidden="true" />
           View my tickets
@@ -108,6 +109,7 @@ function ConfirmationStep({ onBuyAnother }: ConfirmationStepProps) {
           type="button"
           className="purchase-next-button btn-primary"
           onClick={handleBuyAnother}
+          data-testid="confirmation-buy-another-button"
         >
           <RefreshCw aria-hidden="true" />
           Buy another

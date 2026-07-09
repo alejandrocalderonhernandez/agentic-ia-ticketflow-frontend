@@ -28,7 +28,12 @@ function LoginPage() {
           <span className="login-logo-text">TicketFlow</span>
         </h1>
 
-        <form className="login-form" onSubmit={onSubmit} noValidate>
+        <form
+          className="login-form"
+          onSubmit={onSubmit}
+          noValidate
+          data-testid="login-form"
+        >
           <div className="login-field">
             <label htmlFor="email">Email</label>
             <div className="login-input-wrapper">
@@ -38,6 +43,7 @@ function LoginPage() {
                 type="email"
                 autoComplete="email"
                 aria-invalid={Boolean(errors.email)}
+                data-testid="login-email-input"
                 {...register('email')}
               />
             </div>
@@ -56,6 +62,7 @@ function LoginPage() {
                   type={showPassword ? 'text' : 'password'}
                   autoComplete="current-password"
                   aria-invalid={Boolean(errors.password)}
+                  data-testid="login-password-input"
                   {...register('password')}
                 />
               </div>
@@ -66,6 +73,7 @@ function LoginPage() {
                 aria-label={
                   showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'
                 }
+                data-testid="login-password-toggle-button"
               >
                 {showPassword ? (
                   <EyeOff aria-hidden="true" />
@@ -91,6 +99,7 @@ function LoginPage() {
             type="submit"
             className="login-submit btn-primary"
             disabled={isSubmitting}
+            data-testid="login-submit-button"
           >
             <LogIn aria-hidden="true" />
             {isSubmitting ? 'Signing in...' : 'Sign in'}
@@ -100,11 +109,21 @@ function LoginPage() {
         <div className="login-divider" />
 
         <div className="login-secondary-actions">
-          <button type="button" className="login-disabled-action" disabled>
+          <button
+            type="button"
+            className="login-disabled-action"
+            disabled
+            data-testid="login-create-account-button"
+          >
             <UserPlus aria-hidden="true" />
             Create account
           </button>
-          <button type="button" className="login-disabled-link" disabled>
+          <button
+            type="button"
+            className="login-disabled-link"
+            disabled
+            data-testid="login-forgot-password-button"
+          >
             <KeyRound aria-hidden="true" />
             Forgot your password?
           </button>

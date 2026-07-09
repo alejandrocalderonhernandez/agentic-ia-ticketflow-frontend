@@ -29,6 +29,7 @@ function CancelBookingModal({ booking, onConfirm, onDismiss }: CancelBookingModa
       className="cancel-booking-modal-overlay"
       role="presentation"
       onClick={onDismiss}
+      data-testid="cancel-booking-modal-overlay"
     >
       <div
         className="cancel-booking-modal"
@@ -36,6 +37,7 @@ function CancelBookingModal({ booking, onConfirm, onDismiss }: CancelBookingModa
         aria-modal="true"
         aria-label="Confirmar cancelación de reservación"
         onClick={(event) => event.stopPropagation()}
+        data-testid="cancel-booking-modal"
       >
         <p className="cancel-booking-modal-text">
           ¿Seguro que quieres cancelar esta reservación?
@@ -45,6 +47,7 @@ function CancelBookingModal({ booking, onConfirm, onDismiss }: CancelBookingModa
             type="button"
             className="bookings-modal-secondary-button"
             onClick={onDismiss}
+            data-testid="cancel-booking-modal-dismiss-button"
           >
             <Undo2 aria-hidden="true" />
             No, volver
@@ -53,6 +56,7 @@ function CancelBookingModal({ booking, onConfirm, onDismiss }: CancelBookingModa
             type="button"
             className="bookings-cancel-button btn-danger"
             onClick={onConfirm}
+            data-testid="cancel-booking-modal-confirm-button"
           >
             <XCircle aria-hidden="true" />
             Sí, cancelar

@@ -86,6 +86,7 @@ function EventSelector({ onNext }: EventSelectorProps) {
                     ? 'event-card event-card-selected'
                     : 'event-card'
                 }
+                data-testid={`event-selector-card-${event.id}-button`}
               >
                 <EventCardImage src={event.imageUrl} alt={event.name} />
                 <div className="event-card-body">
@@ -114,6 +115,7 @@ function EventSelector({ onNext }: EventSelectorProps) {
           className="purchase-next-button btn-primary"
           disabled={!canGoNext}
           onClick={onNext}
+          data-testid="event-selector-next-button"
         >
           Next
           <ChevronRight aria-hidden="true" />

@@ -67,6 +67,7 @@ function PaymentForm({ onBack, onPaid }: PaymentFormProps) {
               }
               disabled={isProcessing}
               onClick={() => handleMethodChange('card')}
+              data-testid="payment-method-card-button"
             >
               <CreditCard aria-hidden="true" />
               Credit card
@@ -82,6 +83,7 @@ function PaymentForm({ onBack, onPaid }: PaymentFormProps) {
               }
               disabled={isProcessing}
               onClick={() => handleMethodChange('paypal')}
+              data-testid="payment-method-paypal-button"
             >
               <Wallet aria-hidden="true" />
               PayPal
@@ -89,7 +91,7 @@ function PaymentForm({ onBack, onPaid }: PaymentFormProps) {
           </div>
 
           {method === 'card' && (
-            <form onSubmit={onSubmitCard} noValidate>
+            <form onSubmit={onSubmitCard} noValidate data-testid="payment-card-form">
               <div className="payment-field">
                 <label htmlFor="cardNumber">Card number</label>
                 <div className="payment-input-wrapper">
@@ -100,6 +102,7 @@ function PaymentForm({ onBack, onPaid }: PaymentFormProps) {
                     placeholder="XXXX XXXX XXXX XXXX"
                     maxLength={19}
                     aria-invalid={Boolean(errors.cardNumber)}
+                    data-testid="payment-card-number-input"
                     {...cardNumberField}
                     onChange={handleCardNumberChange}
                   />
@@ -120,6 +123,7 @@ function PaymentForm({ onBack, onPaid }: PaymentFormProps) {
                       id="expirationDate"
                       type="month"
                       aria-invalid={Boolean(errors.expirationDate)}
+                      data-testid="payment-expiration-date-input"
                       {...register('expirationDate')}
                     />
                   </div>
@@ -140,6 +144,7 @@ function PaymentForm({ onBack, onPaid }: PaymentFormProps) {
                       placeholder="123"
                       maxLength={3}
                       aria-invalid={Boolean(errors.cvv)}
+                      data-testid="payment-cvv-input"
                       {...register('cvv')}
                     />
                   </div>
@@ -160,6 +165,7 @@ function PaymentForm({ onBack, onPaid }: PaymentFormProps) {
                     autoComplete="cc-name"
                     placeholder="Nombre y apellido"
                     aria-invalid={Boolean(errors.cardholderName)}
+                    data-testid="payment-cardholder-name-input"
                     {...register('cardholderName')}
                   />
                 </div>
@@ -182,6 +188,7 @@ function PaymentForm({ onBack, onPaid }: PaymentFormProps) {
                   className="purchase-back-button"
                   onClick={onBack}
                   disabled={isProcessing}
+                  data-testid="payment-card-back-button"
                 >
                   <ChevronLeft aria-hidden="true" />
                   Back
@@ -190,6 +197,7 @@ function PaymentForm({ onBack, onPaid }: PaymentFormProps) {
                   type="submit"
                   className="purchase-next-button payment-pay-button btn-primary"
                   disabled={isProcessing}
+                  data-testid="payment-card-pay-button"
                 >
                   {isProcessing ? (
                     <span
@@ -227,6 +235,7 @@ function PaymentForm({ onBack, onPaid }: PaymentFormProps) {
                   className="purchase-back-button"
                   onClick={onBack}
                   disabled={isProcessing}
+                  data-testid="payment-paypal-back-button"
                 >
                   <ChevronLeft aria-hidden="true" />
                   Back
@@ -236,6 +245,7 @@ function PaymentForm({ onBack, onPaid }: PaymentFormProps) {
                   className="purchase-next-button payment-pay-button btn-primary"
                   onClick={payWithPaypal}
                   disabled={isProcessing}
+                  data-testid="payment-paypal-pay-button"
                 >
                   {isProcessing ? (
                     <span

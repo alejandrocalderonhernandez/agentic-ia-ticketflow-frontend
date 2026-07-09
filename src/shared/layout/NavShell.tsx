@@ -52,15 +52,25 @@ interface NavShellProps {
  * muestran los mismos 4 items (SpecLayout.md §2) — solo cambia su
  * disposición visual vía CSS.
  */
+/** Convierte un `NavItem.id` (ej. "/buy") en un slug apto para testid (ej. "buy"). */
+function toTestIdSlug(id: string): string {
+  return id.replace(/^\//, '') || 'root'
+}
+
 function NavItemsList({
   navItems,
   activeId,
-}: Pick<NavShellProps, 'navItems' | 'activeId'>) {
+  location,
+}: Pick<NavShellProps, 'navItems' | 'activeId'> & {
+  /** Distingue en qué región se renderiza esta lista (sidebar o bottomnav), ya que ambas muestran los mismos items. */
+  location: 'sidebar' | 'bottomnav'
+}) {
   return (
     <>
       {navItems.map((item) => {
         const isActive = item.id === activeId
         const Icon = item.icon
+        const testIdSlug = toTestIdSlug(item.id)
 
         if (item.disabled || !item.to) {
           return (
@@ -68,6 +78,7 @@ function NavItemsList({
               key={item.id}
               className="nav-shell-item nav-shell-item-disabled"
               aria-disabled="true"
+              data-testid={`nav-${location}-item-${testIdSlug}`}
             >
               <Icon className="nav-shell-item-icon" aria-hidden="true" />
               <span className="nav-shell-item-label">{item.label}</span>
@@ -88,6 +99,7 @@ function NavItemsList({
                 : 'nav-shell-item'
             }
             aria-current={isActive ? 'page' : undefined}
+            data-testid={`nav-${location}-item-${testIdSlug}`}
           >
             <Icon className="nav-shell-item-icon" aria-hidden="true" />
             <span className="nav-shell-item-label">{item.label}</span>
@@ -106,7 +118,11 @@ function NavProfile({
   user,
   onLogout,
   isLoggingOut,
-}: Pick<NavShellProps, 'user' | 'onLogout' | 'isLoggingOut'>) {
+  location,
+}: Pick<NavShellProps, 'user' | 'onLogout' | 'isLoggingOut'> & {
+  /** Distingue en qué región se renderiza este perfil (sidebar o topbar), ya que ambas lo muestran. */
+  location: 'sidebar' | 'topbar'
+}) {
   return (
     <div className="nav-shell-profile">
       {user && (
@@ -127,6 +143,7 @@ function NavProfile({
         className="nav-shell-logout btn-danger"
         onClick={onLogout}
         disabled={isLoggingOut}
+        data-testid={`nav-${location}-logout-button`}
       >
         <LogOut className="nav-shell-logout-icon" aria-hidden="true" />
         {isLoggingOut ? 'Signing out...' : 'Logout'}
@@ -153,21 +170,21 @@ function NavShell({
   return (
     <div className="nav-shell">
       <aside className="nav-shell-sidebar">
-        <Link to="/home" className="nav-shell-logo">
+        <Link to="/home" className="nav-shell-logo" data-testid="nav-sidebar-logo-link">
           <img src={tfIcon} className="nav-shell-logo-icon" alt="" aria-hidden="true" />
           TicketFlow
         </Link>
 
         <nav className="nav-shell-nav">
           <div className="nav-shell-group nav-shell-group-active">
-            <NavItemsList navItems={activeNavItems} activeId={activeId} />
+            <NavItemsList navItems={activeNavItems} activeId={activeId} location="sidebar" />
           </div>
 
           {futureNavItems.length > 0 && (
             <>
               <div className="nav-shell-separator nav-shell-separator-subtle" />
               <div className="nav-shell-group nav-shell-group-future">
-                <NavItemsList navItems={futureNavItems} activeId={activeId} />
+                <NavItemsList navItems={futureNavItems} activeId={activeId} location="sidebar" />
               </div>
             </>
           )}
@@ -179,11 +196,12 @@ function NavShell({
           user={user}
           onLogout={onLogout}
           isLoggingOut={isLoggingOut}
+          location="sidebar"
         />
       </aside>
 
       <header className="nav-shell-topbar">
-        <Link to="/home" className="nav-shell-logo">
+        <Link to="/home" className="nav-shell-logo" data-testid="nav-topbar-logo-link">
           <img src={tfIcon} className="nav-shell-logo-icon" alt="" aria-hidden="true" />
           TicketFlow
         </Link>
@@ -191,6 +209,7 @@ function NavShell({
           user={user}
           onLogout={onLogout}
           isLoggingOut={isLoggingOut}
+          location="topbar"
         />
       </header>
 
@@ -200,7 +219,7 @@ function NavShell({
       </main>
 
       <nav className="nav-shell-bottomnav">
-        <NavItemsList navItems={navItems} activeId={activeId} />
+        <NavItemsList navItems={navItems} activeId={activeId} location="bottomnav" />
       </nav>
     </div>
   )
